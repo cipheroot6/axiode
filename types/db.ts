@@ -10,11 +10,13 @@ export type Workspace = {
   id: string;
   name: string;
   slug: string;
-  plan: "free" | "team" | "pro";
-  stripeCustomerId: string | null;
-  stripeSubscriptionId: string | null;
-  subscriptionStatus: string;
+  plan: "free" | "freelancer" | "agency";
+  lsCustomerId: string | null;
+  lsSubscriptionId: string | null;
+  lsSubscriptionItemId: string | null;
+  subscriptionStatus: string | null;
   createdAt: Date;
+  updatedAt: Date;
 };
 
 export type WorkspaceMember = {
@@ -29,11 +31,11 @@ export type CodingSession = {
   id: string;
   userId: string;
   workspaceId: string;
-  project: string;
-  language: string;
+  project: string | null;
+  language: string | null;
   durationSeconds: number;
-  source: "manual" | "github";
+  source: "manual" | "github" | "ide";
   notes: string | null;
   startedAt: Date;
-  endedAt: Date | null;
+  endedAt: Date;
 };

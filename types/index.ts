@@ -7,4 +7,4 @@ export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled"
 // Re-export existing types
 export * from "./db";
 export * from "./github";
-export * from "./stripe";
+export * from "./lemonsqueezy";

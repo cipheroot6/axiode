@@ -11,7 +11,7 @@ export const PLANS = {
     maxMembers: 1,
     historyDays: 14,        // Short window creates upgrade urgency
     trial: false,
-    stripePriceId: null,
+    variantId: null,
   },
   freelancer: {
     name: "Freelancer",
@@ -19,7 +19,7 @@ export const PLANS = {
     maxMembers: 1,
     historyDays: Infinity,
     trial: false,           // Freelancers need exports, not trials
-    stripePriceId: process.env.STRIPE_FREELANCER_PRICE_ID,
+    variantId: process.env.LEMONSQUEEZY_FREELANCER_VARIANT_ID,
   },
   agency: {
     name: "Agency",
@@ -29,8 +29,8 @@ export const PLANS = {
     historyDays: Infinity,
     trial: true,
     trialDays: 14,          // Managers need time to invite their team
-    stripePriceId: process.env.STRIPE_AGENCY_BASE_PRICE_ID,
-    stripePerSeatPriceId: process.env.STRIPE_AGENCY_PER_SEAT_PRICE_ID,
+    variantId: process.env.LEMONSQUEEZY_AGENCY_BASE_VARIANT_ID,
+    perSeatVariantId: process.env.LEMONSQUEEZY_AGENCY_PER_SEAT_VARIANT_ID,
   },
 } as const
 

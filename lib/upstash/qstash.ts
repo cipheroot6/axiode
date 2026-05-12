@@ -1,5 +1,5 @@
-// TODO: import once @upstash/qstash installed
-// import { Client } from "@upstash/qstash";
-// export const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
+import { Client } from "@upstash/qstash"
 
-export const qstash = {} as Record<string, unknown>;
+export const qstash = new Client({
+  token: process.env.QSTASH_TOKEN!,
+})
