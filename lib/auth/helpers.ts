@@ -1,8 +1,12 @@
-export async function getCurrentUser() {
-  // TODO: implement — gets session user from NextAuth
-  return null;
+import { auth } from "./config"
+import { redirect } from "next/navigation"
+
+export async function getSession() {
+  const session = await auth()
+  if (!session?.user) redirect("/login")
+  return session
 }
 
-export async function requireAuth() {
-  // TODO: implement — redirects to /login if not authenticated
+export async function getOptionalSession() {
+  return auth()
 }

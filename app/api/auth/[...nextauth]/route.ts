@@ -1,7 +1,2 @@
-export async function GET() {
-  return Response.json({});
-}
-
-export async function POST() {
-  return Response.json({});
-}
+import { handlers } from "@/lib/auth/config"
+export const { GET, POST } = handlers
