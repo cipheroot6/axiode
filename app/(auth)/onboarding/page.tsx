@@ -1,8 +1,284 @@
+"use client"
+
+import { useState, useEffect, useMemo } from "react"
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
+import { Rocket, ArrowRight, Users, Copy, Check, AlertCircle, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { toast } from "sonner"
+
+// Mock list of taken slugs
+const TAKEN_SLUGS = ["google", "vercel", "nextjs", "apple", "meta", "nebula"]
+
 export default function OnboardingPage() {
+  const { data: session, status } = useSession()
+  const [step, setStep] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [workspaceName, setWorkspaceName] = useState("")
+  const [workspaceSlug, setWorkspaceSlug] = useState("")
+  const [isSlugChecking, setIsSlugChecking] = useState(false)
+  const [slugError, setSlugError] = useState("")
+  const router = useRouter()
+
+  // Auth guard: redirect unauthenticated users to signup
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      router.replace("/signup")
+    }
+  }, [status, router])
+
+  // Workspace guard: redirect users who already have a workspace to settings
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.id) {
+      fetch("/api/user/workspace-status")
+        .then((res) => {
+          if (!res.ok) return null
+          return res.json()
+        })
+        .then((data) => {
+          if (data?.hasWorkspace) {
+            router.replace("/settings")
+          }
+        })
+        .catch((err) => {
+          console.error("Workspace status check failed:", err)
+        })
+    }
+  }, [status, session, router])
+
+  const inviteLink = "devpulse.app/join/xK92-jL12"
+  const displayName = session?.user?.name || session?.user?.email?.split("@")[0] || "Developer"
+
+  // Autotype slug when workspace name changes
+  useEffect(() => {
+    if (workspaceName) {
+      const slug = workspaceName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+      setWorkspaceSlug(slug)
+    } else {
+      setWorkspaceSlug("")
+    }
+  }, [workspaceName])
+
+  // Mock slug availability check
+  useEffect(() => {
+    if (!workspaceSlug) {
+      setSlugError("")
+      setIsSlugChecking(false)
+      return
+    }
+
+    setIsSlugChecking(true)
+    const timer = setTimeout(() => {
+      if (TAKEN_SLUGS.includes(workspaceSlug)) {
+        setSlugError("This workspace URL is already taken")
+      } else {
+        setSlugError("")
+      }
+      setIsSlugChecking(false)
+    }, 500)
+
+    return () => clearTimeout(timer)
+  }, [workspaceSlug])
+
+  const handleNextStep = () => {
+    if (step === 1) {
+      if (!workspaceName.trim()) {
+        toast.error("Please fill workspace name")
+        return
+      }
+      if (!workspaceSlug.trim()) {
+        toast.error("Please provide a workspace URL")
+        return
+      }
+      if (slugError) {
+        toast.error("Please fix the workspace URL error")
+        return
+      }
+      setStep(2)
+    } else {
+      setLoading(true)
+      // Simulate save and redirect
+      setTimeout(() => {
+        router.push("/dashboard")
+      }, 1500)
+    }
+  }
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(inviteLink)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  // Show loading while checking auth
+  if (status === "loading") {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  // Don't render content for unauthenticated users (redirect is happening)
+  if (status === "unauthenticated") {
+    return null
+  }
+
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold">Onboarding</h1>
-      <p className="text-muted-foreground mt-2">Coming soon.</p>
+    <div className="w-full max-w-[520px] space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-1000 ease-out">
+      <div className="flex flex-col items-center space-y-3 text-center">
+        <div className="relative">
+          <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse" />
+          <div className="relative rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 backdrop-blur-sm shadow-2xl">
+            {step === 1 ? (
+              <Rocket className="h-8 w-8 text-primary animate-bounce" />
+            ) : (
+              <Users className="h-8 w-8 text-primary animate-pulse" />
+            )}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+            {step === 1 ? `Welcome, ${displayName}` : "Invite Your Team"}
+          </h1>
+          <p className="text-base text-muted-foreground max-w-[340px] mx-auto">
+            {step === 1 
+              ? "Let's configure your workspace for peak performance." 
+              : "Share this link with your teammates to get them on board."}
+          </p>
+        </div>
+      </div>
+
+      <Card className="border-white/[0.08] bg-white/[0.02] backdrop-blur-2xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.6)] overflow-hidden relative transition-all duration-500 hover:border-white/[0.12]">
+        {/* Progress Bar */}
+        <div className="absolute inset-x-0 top-0 h-1 bg-white/[0.04]">
+          <div 
+            className="h-full bg-primary shadow-[0_0_10px_rgba(var(--primary),0.8)] transition-all duration-700 ease-in-out" 
+            style={{ width: `${step * 50}%` }}
+          />
+        </div>
+        
+        <CardHeader className="p-8 pb-4">
+          <CardTitle className="text-2xl font-bold tracking-tight">
+            {step === 1 ? "Step 1: Identity" : "Step 2: Team"}
+          </CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            {step === 1 ? "Establish your workspace presence." : "Copy your unique invitation link."}
+          </CardDescription>
+        </CardHeader>
+        
+        <CardContent className="grid gap-6 p-8 pt-4">
+          {step === 1 ? (
+            <div className="grid gap-5" suppressHydrationWarning={true}>
+              <div className="grid gap-2">
+                <Label htmlFor="name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Workspace Name</Label>
+                <Input 
+                  id="name" 
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  placeholder="Nebula Dynamics" 
+                  className="h-11 bg-white/[0.03] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-base"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="slug" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Unique Identifier (URL)</Label>
+                <div className="relative">
+                  <div className="flex items-center space-x-0 group">
+                    <div className="h-11 flex items-center px-4 rounded-l-lg border border-r-0 border-white/10 bg-white/[0.02] text-sm text-muted-foreground group-focus-within:border-primary/50 group-focus-within:bg-white/[0.04] transition-all">
+                      devpulse.app/
+                    </div>
+                    <Input 
+                      id="slug" 
+                      value={workspaceSlug}
+                      onChange={(e) => setWorkspaceSlug(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
+                      placeholder="nebula" 
+                      className={`h-11 rounded-l-none bg-white/[0.03] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-base ${slugError ? 'border-red-500/50 focus:border-red-500' : ''}`}
+                    />
+                  </div>
+                  {isSlugChecking && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    </div>
+                  )}
+                </div>
+                {slugError && (
+                  <div className="flex items-center mt-1 text-[11px] text-red-400 font-medium animate-in fade-in slide-in-from-top-1">
+                    <AlertCircle className="h-3 w-3 mr-1" />
+                    {slugError}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-5 animate-in fade-in slide-in-from-right-4 duration-500" suppressHydrationWarning={true}>
+              <div className="grid gap-3">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Invitation Link</Label>
+                <div className="flex items-center space-x-2">
+                  <div className="flex-1 h-11 flex items-center px-4 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-white font-mono truncate">
+                    {inviteLink}
+                  </div>
+                  <Button 
+                    onClick={copyToClipboard}
+                    variant="outline" 
+                    className="h-11 px-3 border-white/10 bg-white/[0.05] hover:bg-white/[0.1] transition-all"
+                  >
+                    {copied ? <Check className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
+                  </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground/60 leading-relaxed uppercase tracking-wider">
+                  Anyone with this link can join your workspace as a collaborator.
+                </p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+
+        <CardFooter className="flex flex-col p-8 pt-0">
+          <Button 
+            onClick={handleNextStep}
+            disabled={loading || (step === 1 && !!slugError)}
+            className="w-full h-12 text-base font-bold shadow-[0_0_20px_rgba(var(--primary),0.3)] hover:shadow-[0_0_30px_rgba(var(--primary),0.5)] transition-all duration-500 bg-primary text-primary-foreground group"
+          >
+            {loading ? (
+              <span className="flex items-center">
+                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                Initializing...
+              </span>
+            ) : (
+              <>
+                {step === 1 ? "Continue to Step 2" : "Launch Dashboard"}
+                <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
+              </>
+            )}
+          </Button>
+          {step === 2 && !loading && (
+            <button 
+              onClick={() => setStep(1)}
+              className="mt-6 w-full text-xs text-muted-foreground hover:text-white transition-colors uppercase tracking-[0.2em] font-bold"
+            >
+              Go Back to Step 1
+            </button>
+          )}
+        </CardFooter>
+      </Card>
+
+      <div className="flex justify-center space-x-2">
+        {[1, 2].map((i) => (
+          <div 
+            key={i} 
+            className={`h-1.5 rounded-full transition-all duration-700 ease-out ${
+              i === step ? "w-12 bg-primary shadow-[0_0_8px_rgba(var(--primary),0.6)]" : "w-3 bg-white/10 hover:bg-white/20"
+            }`}
+          />
+        ))}
+      </div>
     </div>
-  );
+  )
 }

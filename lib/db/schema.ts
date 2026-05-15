@@ -33,6 +33,7 @@ export const users = pgTable("users", {
   name: text("name"),
   email: text("email").notNull().unique(),
   emailVerified: timestamp("email_verified"),
+  password: text("password"), // null for OAuth-only users
   image: text("image"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
@@ -89,6 +90,9 @@ export const workspaces = pgTable("workspaces", {
   lsSubscriptionId: text("ls_subscription_id"),
   lsSubscriptionItemId: text("ls_subscription_item_id"),
   subscriptionStatus: subscriptionStatusEnum("subscription_status"),
+  trialEndsAt: timestamp("trial_ends_at"), // now+7d on signup
+  ssoProvider: text("sso_provider"),
+  ssoConfig: text("sso_config"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

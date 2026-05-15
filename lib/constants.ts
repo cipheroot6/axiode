@@ -5,33 +5,40 @@ export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000
 export const GITHUB_SYNC_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 
 export const PLANS = {
-  free: {
-    name: "Starter",
-    price: 0,
-    maxMembers: 1,
-    historyDays: 14,        // Short window creates upgrade urgency
-    trial: false,
-    variantId: null,
+  basic: {
+    name: "Basic",
+    price: 49,
+    maxDevs: 5,
+    historyDays: 90,
+    variantId: process.env.LEMONSQUEEZY_BASIC_VARIANT_ID,
   },
-  freelancer: {
-    name: "Freelancer",
-    price: 15,
-    maxMembers: 1,
+  growth: {
+    name: "Growth",
+    price: 149,
+    maxDevs: 25,
+    historyDays: 90,
+    variantId: process.env.LEMONSQUEEZY_GROWTH_VARIANT_ID,
+  },
+  scale: {
+    name: "Scale",
+    price: 299,
+    maxDevs: 50,
+    historyDays: 365,
+    variantId: process.env.LEMONSQUEEZY_SCALE_VARIANT_ID,
+  },
+  ultra: {
+    name: "Ultra",
+    price: 499,
+    maxDevs: Infinity,
     historyDays: Infinity,
-    trial: false,           // Freelancers need exports, not trials
-    variantId: process.env.LEMONSQUEEZY_FREELANCER_VARIANT_ID,
+    sso: true,
+    variantId: process.env.LEMONSQUEEZY_ULTRA_VARIANT_ID,
   },
-  agency: {
-    name: "Agency",
-    basePrice: 49,          // flat $49 covers first 5 seats
-    perSeatPrice: 10,       // $10/month for each seat over 5
-    includedSeats: 5,
-    historyDays: Infinity,
-    trial: true,
-    trialDays: 14,          // Managers need time to invite their team
-    variantId: process.env.LEMONSQUEEZY_AGENCY_BASE_VARIANT_ID,
-    perSeatVariantId: process.env.LEMONSQUEEZY_AGENCY_PER_SEAT_VARIANT_ID,
-  },
+} as const
+
+export const TRIAL = {
+  durationDays: 7,
+  maxDevsAllowed: 25,
 } as const
 
 export const ROLES = {

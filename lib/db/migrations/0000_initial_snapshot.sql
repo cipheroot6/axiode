@@ -1,0 +1,2 @@
+-- Initial schema snapshot. All tables are already created via ALTER TABLE ADD COLUMN statements.
+-- This migration is a no-op placeholder for tracking purposes.
