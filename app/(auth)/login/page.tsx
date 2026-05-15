@@ -128,10 +128,13 @@ export default function LoginPage() {
 
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password" title="Password" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Password</Label>
-                <Link href="/forgot-password" className="text-[10px] uppercase tracking-widest text-primary hover:underline underline-offset-4 font-bold decoration-2 decoration-primary/20">
+                <Label htmlFor="password" title="Password" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 relative z-50">Password</Label>
+                <a 
+                  href="/forgot-password"
+                  className="relative z-50 text-[10px] uppercase tracking-widest text-primary hover:underline underline-offset-4 font-bold decoration-2 decoration-primary/20 cursor-pointer"
+                >
                   Forgot password?
-                </Link>
+                </a>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
