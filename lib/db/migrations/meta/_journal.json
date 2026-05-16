@@ -8,6 +8,13 @@
       "when": 1747292800000,
       "tag": "0000_initial_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778913540245,
+      "tag": "0001_amused_nico_minoru",
+      "breakpoints": true
     }
   ]
 }

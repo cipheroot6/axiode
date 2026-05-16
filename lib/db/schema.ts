@@ -12,7 +12,7 @@ import {
 import { relations } from "drizzle-orm"
 
 // ── Enums ───────────────────────────────────────────────────────────────────
-export const planEnum = pgEnum("plan", ["free", "freelancer", "agency"])
+export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "ultra"])
 export const roleEnum = pgEnum("role", ["owner", "member", "viewer"])
 export const sourceEnum = pgEnum("source", ["manual", "github", "ide"])
 export const eventTypeEnum = pgEnum("event_type", [
@@ -47,13 +47,13 @@ export const accounts = pgTable(
     type: text("type").notNull(),
     provider: text("provider").notNull(),
     providerAccountId: text("provider_account_id").notNull(),
-    refresh_token: text("refresh_token"),
-    access_token: text("access_token"),
-    expires_at: integer("expires_at"),
-    token_type: text("token_type"),
+    refreshToken: text("refresh_token"),
+    accessToken: text("access_token"),
+    expiresAt: integer("expires_at"),
+    tokenType: text("token_type"),
     scope: text("scope"),
-    id_token: text("id_token"),
-    session_state: text("session_state"),
+    idToken: text("id_token"),
+    sessionState: text("session_state"),
   },
   (account) => [
     primaryKey({
@@ -85,7 +85,7 @@ export const workspaces = pgTable("workspaces", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  plan: planEnum("plan").default("free").notNull(),
+  plan: planEnum("plan"), // null during trial
   lsCustomerId: text("ls_customer_id"),
   lsSubscriptionId: text("ls_subscription_id"),
   lsSubscriptionItemId: text("ls_subscription_item_id"),
@@ -93,6 +93,7 @@ export const workspaces = pgTable("workspaces", {
   trialEndsAt: timestamp("trial_ends_at"), // now+7d on signup
   ssoProvider: text("sso_provider"),
   ssoConfig: text("sso_config"),
+  inviteToken: text("invite_token").notNull().unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

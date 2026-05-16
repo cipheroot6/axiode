@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth/config"
 import { NextResponse } from "next/server"
 import { aj, ajAuth } from "@/lib/arcjet/client"
 
-export default auth(async (req) => {
+export const proxy = auth(async (req) => {
   const { pathname } = req.nextUrl
 
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/signup") || pathname.startsWith("/forgot-password")
@@ -19,7 +19,8 @@ export default auth(async (req) => {
     }
   }
 
-  const isMarketingRoute = pathname === "/" || pathname.startsWith("/pricing")
+  const isMarketingRoute = (pathname === "/" || pathname.startsWith("/pricing")) && !pathname.startsWith("/join")
+  const isJoinRoute = pathname.startsWith("/join")
   
   const dashboardRoutes = [
     "/dashboard",

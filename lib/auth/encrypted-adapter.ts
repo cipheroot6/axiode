@@ -3,6 +3,7 @@ import type { Adapter } from "@auth/core/adapters"
 import type { NeonHttpDatabase } from "drizzle-orm/neon-http"
 import { encrypt } from "./token-encryption"
 import * as schema from "@/lib/db/schema"
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
 
 export function EncryptedDrizzleAdapter(
   db: NeonHttpDatabase<typeof schema>,
@@ -13,7 +14,10 @@ export function EncryptedDrizzleAdapter(
     verificationTokensTable: typeof schema.verificationTokens
   }
 ): Adapter {
-  const base = DrizzleAdapter(db, tables)
+  const base = DrizzleAdapter(
+    db as unknown as PgDatabase<PgQueryResultHKT, any>,
+    tables as any
+  )
 
   return {
     ...base,

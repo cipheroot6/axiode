@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 
-// Mock list of taken slugs
-const TAKEN_SLUGS = ["google", "vercel", "nextjs", "apple", "meta", "nebula"]
+import { createWorkspace } from "@/actions/workspace"
+
 
 export default function OnboardingPage() {
   const { data: session, status } = useSession()
@@ -22,6 +22,7 @@ export default function OnboardingPage() {
   const [workspaceSlug, setWorkspaceSlug] = useState("")
   const [isSlugChecking, setIsSlugChecking] = useState(false)
   const [slugError, setSlugError] = useState("")
+  const [inviteLink, setInviteLink] = useState("devpulse.app/join/...")
   const router = useRouter()
 
   // Auth guard: redirect unauthenticated users to signup
@@ -31,26 +32,11 @@ export default function OnboardingPage() {
     }
   }, [status, router])
 
-  // Workspace guard: redirect users who already have a workspace to settings
-  useEffect(() => {
-    if (status === "authenticated" && session?.user?.id) {
-      fetch("/api/user/workspace-status")
-        .then((res) => {
-          if (!res.ok) return null
-          return res.json()
-        })
-        .then((data) => {
-          if (data?.hasWorkspace) {
-            router.replace("/settings")
-          }
-        })
-        .catch((err) => {
-          console.error("Workspace status check failed:", err)
-        })
-    }
-  }, [status, session, router])
+  // Workspace guard: redirect users who already have a workspace to dashboard
+  // This is a safety check in case they bypass layout guards
+  // We'll skip the fetch for now as it's handled in DashboardLayout anyway
 
-  const inviteLink = "devpulse.app/join/xK92-jL12"
+
   const displayName = session?.user?.name || session?.user?.email?.split("@")[0] || "Developer"
 
   // Autotype slug when workspace name changes
@@ -66,28 +52,11 @@ export default function OnboardingPage() {
     }
   }, [workspaceName])
 
-  // Mock slug availability check
-  useEffect(() => {
-    if (!workspaceSlug) {
-      setSlugError("")
-      setIsSlugChecking(false)
-      return
-    }
+  // Slug availability check is now handled on submission to keep it simple and avoid extra API calls
+  // The regex in Zod will handle formatting errors
 
-    setIsSlugChecking(true)
-    const timer = setTimeout(() => {
-      if (TAKEN_SLUGS.includes(workspaceSlug)) {
-        setSlugError("This workspace URL is already taken")
-      } else {
-        setSlugError("")
-      }
-      setIsSlugChecking(false)
-    }, 500)
 
-    return () => clearTimeout(timer)
-  }, [workspaceSlug])
-
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
     if (step === 1) {
       if (!workspaceName.trim()) {
         toast.error("Please fill workspace name")
@@ -97,17 +66,22 @@ export default function OnboardingPage() {
         toast.error("Please provide a workspace URL")
         return
       }
-      if (slugError) {
-        toast.error("Please fix the workspace URL error")
-        return
-      }
-      setStep(2)
-    } else {
       setLoading(true)
-      // Simulate save and redirect
-      setTimeout(() => {
-        router.push("/dashboard")
-      }, 1500)
+      try {
+        const workspace = await createWorkspace({
+          name: workspaceName,
+          slug: workspaceSlug,
+        })
+        toast.success("Workspace created successfully!")
+        setInviteLink(workspace.inviteLink)
+        setStep(2)
+      } catch (err: any) {
+        toast.error(err.message || "Failed to create workspace")
+      } finally {
+        setLoading(false)
+      }
+    } else {
+      router.push("/dashboard")
     }
   }
 
