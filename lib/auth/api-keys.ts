@@ -17,11 +17,14 @@ export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
 
   if (!key) return null
 
-  db.update(apiKeys)
-    .set({ lastUsedAt: new Date() })
-    .where(eq(apiKeys.id, key.id))
-    .then()
-    .catch(() => {})
+  try {
+    await db
+      .update(apiKeys)
+      .set({ lastUsedAt: new Date() })
+      .where(eq(apiKeys.id, key.id))
+  } catch (err) {
+    console.error("Failed to update API key lastUsedAt:", err)
+  }
 
   return key
 }

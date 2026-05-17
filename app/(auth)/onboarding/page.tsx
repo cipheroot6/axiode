@@ -66,12 +66,18 @@ export default function OnboardingPage() {
       }
       setLoading(true)
       try {
-        const workspace = await createWorkspace({
+        const result = await createWorkspace({
           name: workspaceName,
           slug: workspaceSlug,
         })
+        if ("error" in result) {
+          toast.error(result.error ?? "Failed to create workspace")
+          return
+        }
         toast.success("Workspace created successfully!")
-        setInviteLink(workspace.inviteLink)
+        if ("inviteLink" in result) {
+          setInviteLink(result.inviteLink)
+        }
         setStep(2)
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Failed to create workspace"
