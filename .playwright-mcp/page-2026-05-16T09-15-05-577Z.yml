@@ -1,0 +1,31 @@
+- generic:
+  - generic:
+    - heading [level=1]: Settings
+    - generic:
+      - heading [level=2]: Profile Settings
+      - paragraph: Profile settings coming soon.
+    - generic:
+      - generic:
+        - generic:
+          - heading [level=2]: Developer Settings
+          - button:
+            - img
+            - text: Generate New Key
+        - paragraph: No API keys yet.
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e18] [cursor=pointer]:
+    - img [ref=e19]
+  - alert
+  - dialog "API Key Generated" [ref=e28]:
+    - generic [ref=e29]:
+      - heading "API Key Generated" [level=2] [ref=e30]
+      - paragraph [ref=e31]: Save this key — it won't be shown again.
+    - code [ref=e33]: dp_1cdc0d7ed594f6f0c6f0cc91ed8729f77d6529ded35a4c967111234d999d0733
+    - generic [ref=e34]:
+      - button "Copy" [active] [ref=e35]:
+        - img
+        - text: Copy
+      - button "Done" [ref=e36]
+    - button "Close" [ref=e37]:
+      - img
+      - generic [ref=e38]: Close

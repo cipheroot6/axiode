@@ -14,10 +14,12 @@ export function EncryptedDrizzleAdapter(
     verificationTokensTable: typeof schema.verificationTokens
   }
 ): Adapter {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   const base = DrizzleAdapter(
     db as unknown as PgDatabase<PgQueryResultHKT, any>,
     tables as any
   )
+  /* eslint-enable @typescript-eslint/no-explicit-any */
 
   return {
     ...base,

@@ -1,0 +1,16 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - heading "Settings" [level=1] [ref=e3]
+    - generic [ref=e4]:
+      - heading "Profile Settings" [level=2] [ref=e5]
+      - paragraph [ref=e6]: Profile settings coming soon.
+    - generic [ref=e8]:
+      - generic [ref=e9]:
+        - heading "Developer Settings" [level=2] [ref=e10]
+        - button "Generate New Key" [ref=e11]:
+          - img
+          - text: Generate New Key
+      - paragraph [ref=e12]: No API keys yet.
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e18] [cursor=pointer]:
+    - img [ref=e19]

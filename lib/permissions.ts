@@ -3,16 +3,19 @@ import { PLANS, TRIAL } from "@/lib/constants"
 
 // All paid plans get full feature access — gating is on dev count and history depth
 export function canAccessTeamFeatures(plan: Plan): boolean {
+  void plan;
   return true // all paid tiers have team workspaces
 }
 
 // All paid plans get export — it's a core B2B feature
 export function canExportData(plan: Plan): boolean {
+  void plan;
   return true
 }
 
 // All paid plans can invite members — capped by maxDevs
 export function canInviteMembers(plan: Plan): boolean {
+  void plan;
   return true
 }
 

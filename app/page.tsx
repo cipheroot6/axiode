@@ -18,7 +18,6 @@ function useGlitch(text: string, active: boolean) {
 
   useEffect(() => {
     if (!active) {
-      setDisplay(text);
       return;
     }
     let iteration = 0;
@@ -85,7 +84,6 @@ function TerminalLog() {
 
     const line = LINES[currentLine];
     let i = 0;
-    setTyped("");
 
     const interval = setInterval(() => {
       i++;
@@ -94,13 +92,15 @@ function TerminalLog() {
         clearInterval(interval);
         setTimeout(() => {
           setVisibleLines((prev) => [...prev, line]);
-          setTyped("");
           setCurrentLine((c) => c + 1);
         }, 180);
       }
     }, 28);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      setTyped("");
+    };
   }, [currentLine]);
 
   return (

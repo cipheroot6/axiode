@@ -1,10 +1,6 @@
 import type { EmailConfig, EmailUserConfig } from "@auth/core/providers/email"
 import { sendEmail } from "@/lib/email/client"
 
-/**
- * Custom NextAuth email provider that sends magic-link verification
- * emails via the Brevo transactional email API.
- */
 export default function BrevoProvider(
   config?: Partial<EmailUserConfig>
 ): EmailConfig {
@@ -13,12 +9,12 @@ export default function BrevoProvider(
     type: "email",
     name: "Email",
     from: process.env.EMAIL_FROM || "noreply@devpulse.app",
-    maxAge: 60 * 60, // 1 hour
+    maxAge: 60 * 60,
     async sendVerificationRequest({ identifier: email, url }) {
       await sendEmail({
         to: email,
         subject: "Sign in to DevPulse",
-        htmlContent: buildMagicLinkEmail(url),
+        html: buildMagicLinkEmail(url),
       })
     },
     options: config as EmailUserConfig,
@@ -38,11 +34,9 @@ function buildMagicLinkEmail(url: string): string {
     <tr>
       <td align="center">
         <table width="460" cellpadding="0" cellspacing="0" style="background-color:#0a0a0a;border:1px solid rgba(255,255,255,0.08);border-radius:16px;overflow:hidden;">
-          <!-- Gradient top bar -->
           <tr>
             <td style="height:3px;background:linear-gradient(90deg,transparent,#6366f1,transparent);"></td>
           </tr>
-          <!-- Content -->
           <tr>
             <td style="padding:48px 40px;">
               <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#fff;letter-spacing:-0.02em;">
@@ -65,16 +59,11 @@ function buildMagicLinkEmail(url: string): string {
               </p>
             </td>
           </tr>
-          <!-- Footer -->
-          <tr>
-            <td style="padding:20px 40px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;color:#444;">
-              DevPulse · Developer Productivity Engine
-            </td>
-          </tr>
         </table>
       </td>
     </tr>
   </table>
 </body>
-</html>`
+</html>
+  `
 }

@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
 import { KeyRound, Mail, ArrowRight, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,7 +11,7 @@ import { signIn } from "next-auth/react"
 import { toast } from "sonner"
 
 export default function ForgotPasswordPage() {
-  const router = useRouter()
+  useRouter()
   const [loading, setLoading] = useState(false)
   const [isSent, setIsSent] = useState(false)
 

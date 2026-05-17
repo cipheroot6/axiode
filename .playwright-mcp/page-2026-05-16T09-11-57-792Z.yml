@@ -1,0 +1,31 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e146]:
+    - generic [ref=e147]:
+      - img [ref=e181]
+      - generic [ref=e156]:
+        - heading "Invite Your Team" [level=1] [ref=e186]
+        - paragraph [ref=e158]: Share this link with your teammates to get them on board.
+    - generic [ref=e159]:
+      - generic [ref=e162]:
+        - generic [ref=e163]: "Step 2: Team"
+        - generic [ref=e164]: Copy your unique invitation link.
+      - generic [ref=e167]:
+        - generic [ref=e168]: Invitation Link
+        - generic [ref=e187]:
+          - generic [ref=e188]: http://localhost:3000/join/test-workspace?t=39618a31ba7dc7018a2022d87d658014
+          - button [ref=e189]:
+            - img
+        - paragraph [ref=e190]: Anyone with this link can join your workspace as a collaborator.
+      - generic [ref=e176]:
+        - button "Launch Dashboard" [ref=e191]:
+          - text: Launch Dashboard
+          - img
+        - button "Go Back to Step 1" [ref=e192]
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=e193]:
+        - img [ref=e195]
+        - generic [ref=e198]: Workspace created successfully!
+  - button "Open Next.js Dev Tools" [ref=e69] [cursor=pointer]:
+    - img [ref=e70]
+  - alert [ref=e73]

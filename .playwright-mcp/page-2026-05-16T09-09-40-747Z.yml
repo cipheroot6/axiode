@@ -1,0 +1,18 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: status · in progress
+        - heading "UNDER CONSTRUCTION UNDER CONSTRUCTION UNDER CONSTRUCTION" [level=1] [ref=e6]
+        - paragraph [ref=e7]: something is being assembled here — check back soon or watch the terminal below.
+      - generic [ref=e8]:
+        - generic [ref=e13]: build.log
+        - generic [ref=e14]:
+          - generic [ref=e15]:
+            - generic [ref=e16]: ❯
+            - generic [ref=e17]: npm run build
+          - generic [ref=e18]:
+            - generic [ref=e19]: ◌
+            - generic [ref=e20]: ▋
+    - contentinfo [ref=e21]: © 2025 · work in progress
+  - region "Notifications alt+T"

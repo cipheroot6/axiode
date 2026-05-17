@@ -5,7 +5,7 @@ import Credentials from "next-auth/providers/credentials"
 import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
-import { users, accounts, sessions, verificationTokens } from "@/lib/db/schema"
+import { users, accounts, sessions, verificationTokens, githubConnections } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 
@@ -79,10 +79,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return session
     },
-    async signIn({ account }) {
-      // Store GitHub access token in github_connections on first login
-      if (account?.provider === "github" && account.access_token) {
-        // handled separately in onboarding flow
+    async signIn({ user, account }) {
+      if (account?.provider === "github" && account.access_token && user.id) {
+        await db
+          .insert(githubConnections)
+          .values({
+            userId: user.id,
+            githubUserId: account.providerAccountId,
+            username: user.name ?? "",
+            accessToken: account.access_token,
+          })
+          .onConflictDoUpdate({
+            target: githubConnections.userId,
+            set: {
+              accessToken: account.access_token,
+              disconnected: false,
+            },
+          })
       }
       return true
     },

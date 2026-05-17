@@ -1,5 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const { neon } = require('@neondatabase/serverless');
 const dotenv = require('dotenv');
+/* eslint-enable @typescript-eslint/no-require-imports */
 dotenv.config({ path: '.env.local' });
 
 async function test() {

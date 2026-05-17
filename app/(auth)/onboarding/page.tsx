@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Rocket, ArrowRight, Users, Copy, Check, AlertCircle, Loader2 } from "lucide-react"
@@ -18,10 +18,10 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [workspaceName, setWorkspaceName] = useState("")
+  const [workspaceName, _setWorkspaceName] = useState("")
   const [workspaceSlug, setWorkspaceSlug] = useState("")
-  const [isSlugChecking, setIsSlugChecking] = useState(false)
-  const [slugError, setSlugError] = useState("")
+  const isSlugChecking = false
+  const slugError = ""
   const [inviteLink, setInviteLink] = useState("devpulse.app/join/...")
   const router = useRouter()
 
@@ -39,18 +39,16 @@ export default function OnboardingPage() {
 
   const displayName = session?.user?.name || session?.user?.email?.split("@")[0] || "Developer"
 
-  // Autotype slug when workspace name changes
-  useEffect(() => {
-    if (workspaceName) {
-      const slug = workspaceName
+  // Derive slug from workspace name, but allow manual override via slug input
+  const setWorkspaceName = (name: string) => {
+    _setWorkspaceName(name)
+    setWorkspaceSlug(
+      name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
-      setWorkspaceSlug(slug)
-    } else {
-      setWorkspaceSlug("")
-    }
-  }, [workspaceName])
+    )
+  }
 
   // Slug availability check is now handled on submission to keep it simple and avoid extra API calls
   // The regex in Zod will handle formatting errors
@@ -75,8 +73,9 @@ export default function OnboardingPage() {
         toast.success("Workspace created successfully!")
         setInviteLink(workspace.inviteLink)
         setStep(2)
-      } catch (err: any) {
-        toast.error(err.message || "Failed to create workspace")
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Failed to create workspace"
+        toast.error(message)
       } finally {
         setLoading(false)
       }

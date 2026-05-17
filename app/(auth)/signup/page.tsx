@@ -20,6 +20,11 @@ export default function SignupPage() {
 
   async function handleSubmit(formData: FormData) {
     setLoading(true)
+
+    // Grab credentials before signup so we can auto-login after
+    const email = (formData.get("email") as string)?.trim().toLowerCase() ?? ""
+    const password = formData.get("password") as string
+
     try {
       const result = await signup(formData)
       if (result?.error) {
@@ -28,8 +33,20 @@ export default function SignupPage() {
         return
       }
 
-      toast.success("Account created! Please sign in.")
-      router.push("/login")
+      // Auto sign-in and redirect to onboarding (first-time workspace setup)
+      const signInResult = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      })
+
+      if (signInResult?.error) {
+        toast.error("Account created. Please sign in.")
+        router.push("/login")
+        return
+      }
+
+      router.push("/onboarding")
     } catch (error) {
       console.error("Signup failed:", error)
       toast.error("Something went wrong. Please try again.")

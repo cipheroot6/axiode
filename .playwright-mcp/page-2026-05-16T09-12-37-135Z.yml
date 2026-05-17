@@ -1,0 +1,24 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - heading "Sessions" [level=1] [ref=e3]
+    - generic [ref=e5]:
+      - generic [ref=e6]: 00:00:00
+      - generic [ref=e7]:
+        - generic [ref=e8]:
+          - generic [ref=e9]: Project
+          - textbox "Project" [ref=e10]:
+            - /placeholder: e.g. dev-pulse
+        - generic [ref=e11]:
+          - generic [ref=e12]: Language
+          - textbox "Language" [ref=e13]:
+            - /placeholder: e.g. TypeScript
+      - generic [ref=e14]:
+        - button "Start" [ref=e15]:
+          - img
+          - text: Start
+        - button "Stop" [disabled]:
+          - img
+          - text: Stop
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e21] [cursor=pointer]:
+    - img [ref=e22]

@@ -20,8 +20,7 @@ export const proxy = auth(async (req) => {
   }
 
   const isMarketingRoute = (pathname === "/" || pathname.startsWith("/pricing")) && !pathname.startsWith("/join")
-  const isJoinRoute = pathname.startsWith("/join")
-  
+
   const dashboardRoutes = [
     "/dashboard",
     "/settings",

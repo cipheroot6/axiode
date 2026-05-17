@@ -6,5 +6,6 @@ export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled"
 
 // Re-export existing types
 export * from "./db";
-export * from "./github";
 export * from "./lemonsqueezy";
+// Note: ./github.ts is intentionally NOT re-exported here because it has type name
+// conflicts with ./db.ts (GitHubConnection, GitHubEvent). ./db.ts is the canonical source.

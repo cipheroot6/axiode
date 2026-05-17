@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useSearchParams, useRouter } from "next/navigation"
 import { useSession, signIn } from "next-auth/react"
-import { Users, Loader2, CheckCircle, AlertCircle, ArrowRight } from "lucide-react"
+import { Users, Loader2, AlertCircle, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { joinWorkspace, getWorkspaceBySlug } from "@/actions/join"
 
 type WorkspaceInfo = {
@@ -18,29 +18,28 @@ export default function JoinPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const slug = params.slug as string
   const token = searchParams.get("t") || ""
 
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
-  const [invalid, setInvalid] = useState(false)
-  const [joining, setJoining] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
   const [done, setDone] = useState(false)
+  const joiningRef = useRef(false)
+
+  const invalidParams = !slug || !token
 
   useEffect(() => {
-    if (!slug || !token) {
-      setInvalid(true)
-      return
-    }
+    if (!slug || !token) return
     getWorkspaceBySlug(slug, token).then((w) => {
       if (w) setWorkspace(w)
-      else setInvalid(true)
+      else setFetchError(true)
     })
   }, [slug, token])
 
   useEffect(() => {
-    if (status === "authenticated" && workspace && !joining && !done) {
-      setJoining(true)
+    if (status === "authenticated" && workspace && !joiningRef.current && !done) {
+      joiningRef.current = true
       joinWorkspace(workspace.slug, token).then((res) => {
         if (res.redirect) {
           setDone(true)
@@ -48,13 +47,13 @@ export default function JoinPage() {
         } else if (res.needsAuth) {
           signIn(undefined, { callbackUrl: window.location.href })
         } else {
-          setInvalid(true)
+          setFetchError(true)
         }
       })
     }
-  }, [status, workspace, joining, done, token, router])
+  }, [status, workspace, done, token, router])
 
-  if (invalid) {
+  if (invalidParams || fetchError) {
     return (
       <div className="flex items-center justify-center min-h-[80vh] px-4">
         <Card className="w-full max-w-md border-white/[0.08] bg-white/[0.02] backdrop-blur-2xl text-center">

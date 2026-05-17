@@ -1,9 +1,16 @@
-export class GitHubClient {
-  constructor(private accessToken: string) {}
-  // TODO: implement GitHub API wrapper methods
+import { Octokit } from "@octokit/rest"
+import { db } from "@/lib/db"
+import { githubConnections } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
+
+export function createGitHubClient(accessToken: string) {
+  return new Octokit({ auth: accessToken })
 }
 
 export async function getGitHubClient(userId: string) {
-  // TODO: implement — fetch user's GitHub connection and return client
-  return null;
+  const connection = await db.query.githubConnections.findFirst({
+    where: eq(githubConnections.userId, userId),
+  })
+  if (!connection || connection.disconnected) return null
+  return createGitHubClient(connection.accessToken)
 }

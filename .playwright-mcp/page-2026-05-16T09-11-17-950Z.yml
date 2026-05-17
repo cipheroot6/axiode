@@ -1,0 +1,54 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e88]:
+    - generic [ref=e89]:
+      - img [ref=e93]
+      - generic [ref=e96]:
+        - heading "Welcome back" [level=1] [ref=e97]
+        - paragraph [ref=e98]: The developer productivity engine awaits.
+    - generic [ref=e99]:
+      - generic [ref=e101]:
+        - generic [ref=e102]: Sign in
+        - generic [ref=e103]: Access your productivity metrics and team analytics.
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - button "GitHub" [ref=e106]:
+            - img
+            - text: GitHub
+          - button "Google" [ref=e108]:
+            - img
+            - text: Google
+        - generic [ref=e114]: Or with email
+        - generic [ref=e115]:
+          - generic [ref=e116]:
+            - generic [ref=e117]: Email Address
+            - generic [ref=e118]:
+              - img [ref=e119]
+              - textbox "Email Address" [ref=e122]:
+                - /placeholder: name@company.com
+                - text: testuser@example.com
+          - generic [ref=e123]:
+            - generic [ref=e124]:
+              - generic "Password" [ref=e125]
+              - link "Forgot password?" [ref=e126] [cursor=pointer]:
+                - /url: /forgot-password
+            - generic [ref=e127]:
+              - img [ref=e128]
+              - textbox "Password" [ref=e131]:
+                - /placeholder: ••••••••
+                - text: password123
+          - button "Signing in..." [disabled]:
+            - img
+            - text: Signing in...
+      - generic [ref=e134]:
+        - text: Don't have an account?
+        - link "Create one for free" [ref=e135] [cursor=pointer]:
+          - /url: /signup
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e136] [cursor=pointer]:
+    - generic [ref=e139]:
+      - text: Compiling
+      - generic [ref=e140]:
+        - generic [ref=e141]: .
+        - generic [ref=e142]: .
+        - generic [ref=e143]: .
+  - alert [ref=e73]

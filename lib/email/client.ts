@@ -1,9 +1,13 @@
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
-export async function sendEmail(params: {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+}: {
   to: string
   subject: string
-  htmlContent: string
+  html: string
 }) {
   const apiKey = process.env.BREVO_API_KEY
   if (!apiKey) {
@@ -22,9 +26,9 @@ export async function sendEmail(params: {
         name: "DevPulse",
         email: process.env.EMAIL_FROM || "noreply@devpulse.app",
       },
-      to: [{ email: params.to }],
-      subject: params.subject,
-      htmlContent: params.htmlContent,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
     }),
   })
 
@@ -34,8 +38,4 @@ export async function sendEmail(params: {
   }
 
   return response.json()
-}
-
-export async function sendWeeklyReport(userId: string) {
-  // TODO: implement — generate and send weekly report
 }
