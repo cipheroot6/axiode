@@ -1,8 +1,0 @@
-- generic [active] [ref=e1]:
-  - generic [ref=e199]:
-    - heading "Dashboard" [level=1] [ref=e200]
-    - paragraph [ref=e201]: Coming soon.
-  - region "Notifications alt+T"
-  - button "Open Next.js Dev Tools" [ref=e69] [cursor=pointer]:
-    - img [ref=e70]
-  - alert [ref=e73]
