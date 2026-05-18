@@ -1,17 +1,23 @@
-import arcjet, { shield, detectBot, tokenBucket, slidingWindow } from "@arcjet/next"
+import arcjet, {
+  shield,
+  detectBot,
+  tokenBucket,
+  slidingWindow,
+} from "@arcjet/next";
 
-const isDev = process.env.NODE_ENV === "development"
+const isDev = process.env.NODE_ENV === "development";
 
 export const ajBase = arcjet({
   key: process.env.ARCJET_KEY!,
   rules: [
-    shield({ mode: isDev ? "DRY_RUN" : "LIVE" }),
+    // Use DRY_RUN mode for shield to detect without blocking legitimate traffic
+    shield({ mode: "DRY_RUN" }),
     detectBot({
       mode: isDev ? "DRY_RUN" : "LIVE",
       allow: ["CATEGORY:SEARCH_ENGINE"],
     }),
   ],
-})
+});
 
 // For general pages: loose limit
 export const aj = ajBase.withRule(
@@ -20,14 +26,14 @@ export const aj = ajBase.withRule(
     refillRate: 40,
     interval: 10,
     capacity: 200,
-  })
-)
+  }),
+);
 
 // For auth pages: tighter limit
 export const ajAuth = ajBase.withRule(
   slidingWindow({
     mode: "LIVE",
     interval: 60, // 60 seconds
-    max: 20,      // max 20 requests per minute
-  })
-)
+    max: 20, // max 20 requests per minute
+  }),
+);
