@@ -1,13 +1,19 @@
 // This file configures the initialization of Sentry on the server.
-// See https://docs.sentry.io/platforms/javascript/guides/nextjs/ for more info.
+// The config you add here will be used whenever the server handles a request.
+// https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from "@sentry/nextjs"
+import * as Sentry from "@sentry/nextjs";
 
-const dsn = process.env.SENTRY_DSN
+Sentry.init({
+  dsn: "https://931f62659a17ce53174af62d7c817f10@o4511325947625472.ingest.de.sentry.io/4511410955747408",
 
-if (dsn) {
-  Sentry.init({
-    dsn,
-    tracesSampleRate: 0.1,
-  })
-}
+  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
+  tracesSampleRate: 1,
+
+  // Enable logs to be sent to Sentry
+  enableLogs: true,
+
+  // Enable sending user PII (Personally Identifiable Information)
+  // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
+  sendDefaultPii: true,
+});

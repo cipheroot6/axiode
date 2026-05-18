@@ -17,17 +17,17 @@ export const ajBase = arcjet({
 export const aj = ajBase.withRule(
   tokenBucket({
     mode: "LIVE",
-    refillRate: 20,
+    refillRate: 40,
     interval: 10,
-    capacity: 100,
+    capacity: 200,
   })
 )
 
-// For auth pages: tight limit
+// For auth pages: tighter limit
 export const ajAuth = ajBase.withRule(
   slidingWindow({
     mode: "LIVE",
     interval: 60, // 60 seconds
-    max: 5,       // max 5 requests per minute
+    max: 20,      // max 20 requests per minute
   })
 )
