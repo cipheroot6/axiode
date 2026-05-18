@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm"
 import { isTrialExpired } from "@/lib/permissions"
 import { getTrialInsights } from "@/lib/db/queries/analytics"
 import { LockoutScreen } from "@/components/trial/LockoutScreen"
+import { DashboardShell } from "@/components/shared"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -31,5 +32,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return <LockoutScreen workspaceId={workspace.id} insights={insights} />
   }
 
-  return <>{children}</>
+  return (
+    <DashboardShell
+      user={{
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image,
+      }}
+    >
+      {children}
+    </DashboardShell>
+  )
 }

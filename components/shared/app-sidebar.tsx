@@ -1,0 +1,157 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  LayoutDashboard,
+  BarChart3,
+  Clock,
+  GitBranch,
+  FileText,
+  Users,
+  Settings,
+  CreditCard,
+  Menu,
+  LogOut,
+} from "lucide-react"
+import { signOut } from "next-auth/react"
+
+export type NavItem = {
+  label: string
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+}
+
+const navItems: NavItem[] = [
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Analytics", href: "/analytics", icon: BarChart3 },
+  { label: "Sessions", href: "/sessions", icon: Clock },
+  { label: "GitHub", href: "/github", icon: GitBranch },
+  { label: "Reports", href: "/reports", icon: FileText },
+  { label: "Team", href: "/team", icon: Users },
+  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Billing", href: "/billing", icon: CreditCard },
+]
+
+function SidebarNav({ currentPath }: { currentPath: string }) {
+  return (
+    <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
+      {navItems.map((item) => {
+        const isActive =
+          currentPath === item.href ||
+          currentPath.startsWith(item.href + "/")
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+            )}
+          >
+            <item.icon className="size-4 shrink-0" />
+            {item.label}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+function SidebarUser({
+  user,
+}: {
+  user: { name?: string | null; email?: string | null; image?: string | null }
+}) {
+  const initials = (user.name ?? user.email ?? "U")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2)
+
+  return (
+    <div className="border-t border-sidebar-border px-3 py-3">
+      <div className="flex items-center gap-3">
+        <Avatar size="sm">
+          {user.image && <AvatarImage src={user.image} alt={user.name ?? ""} />}
+          <AvatarFallback>{initials}</AvatarFallback>
+        </Avatar>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium text-sidebar-foreground">
+            {user.name ?? "User"}
+          </span>
+          <span className="truncate text-xs text-sidebar-foreground/60">
+            {user.email ?? ""}
+          </span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => signOut({ callbackUrl: "/login" })}
+          className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
+        >
+          <LogOut className="size-3.5" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function SidebarLogo() {
+  return (
+    <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-6">
+      <div className="flex size-7 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold">
+        DP
+      </div>
+      <span className="text-sm font-semibold text-sidebar-foreground">
+        DevPulse
+      </span>
+    </div>
+  )
+}
+
+export function AppSidebar({
+  user,
+}: {
+  user: { name?: string | null; email?: string | null; image?: string | null }
+}) {
+  const pathname = usePathname()
+
+  return (
+    <>
+      {/* Mobile: Sheet trigger + content overlay */}
+      <div className="flex h-14 items-center gap-3 border-b bg-background px-4 lg:hidden">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon">
+              <Menu className="size-5" />
+              <span className="sr-only">Toggle navigation</span>
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-64 p-0" showCloseButton={false}>
+            <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+              <SidebarLogo />
+              <SidebarNav currentPath={pathname} />
+              <SidebarUser user={user} />
+            </div>
+          </SheetContent>
+        </Sheet>
+        <span className="text-sm font-semibold">DevPulse</span>
+      </div>
+
+      {/* Desktop: fixed sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
+        <SidebarLogo />
+        <SidebarNav currentPath={pathname} />
+        <SidebarUser user={user} />
+      </aside>
+    </>
+  )
+}
