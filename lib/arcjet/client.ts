@@ -29,11 +29,11 @@ export const aj = ajBase.withRule(
   }),
 );
 
-// For auth pages: tighter limit
+// For auth pages: increased limit to account for legitimate redirects
 export const ajAuth = ajBase.withRule(
   slidingWindow({
     mode: "LIVE",
     interval: 60, // 60 seconds
-    max: 20, // max 20 requests per minute
+    max: 60, // increased from 20 to account for redirects
   }),
 );
