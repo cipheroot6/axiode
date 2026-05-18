@@ -1,10 +1,11 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   LayoutDashboard,
@@ -37,7 +38,7 @@ const navItems: NavItem[] = [
   { label: "Billing", href: "/billing", icon: CreditCard },
 ]
 
-function SidebarNav({ currentPath }: { currentPath: string }) {
+function SidebarNav({ currentPath, onItemClick }: { currentPath: string; onItemClick?: () => void }) {
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
       {navItems.map((item) => {
@@ -48,6 +49,7 @@ function SidebarNav({ currentPath }: { currentPath: string }) {
           <Link
             key={item.href}
             href={item.href}
+            onClick={onItemClick}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               isActive
@@ -123,27 +125,32 @@ export function AppSidebar({
   user: { name?: string | null; email?: string | null; image?: string | null }
 }) {
   const pathname = usePathname()
+  const [open, setOpen] = useState(false)
 
   return (
     <>
       {/* Mobile: Sheet trigger + content overlay */}
-      <div className="flex h-14 items-center gap-3 border-b bg-background px-4 lg:hidden">
-        <Sheet>
+      <div className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-white/[0.06] bg-background/80 backdrop-blur-md px-4 lg:hidden">
+        <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="size-5" />
+            <Button variant="ghost" size="icon" className="hover:bg-white/[0.05] transition-colors rounded-lg">
+              <Menu className="size-5 text-foreground/80" />
               <span className="sr-only">Toggle navigation</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-64 p-0" showCloseButton={false}>
+          <SheetContent side="left" className="w-64 p-0 border-r border-white/[0.08]" showCloseButton={false}>
+            <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+            <SheetDescription className="sr-only">
+              Access dashboard pages, settings, and other main navigation links.
+            </SheetDescription>
             <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
               <SidebarLogo />
-              <SidebarNav currentPath={pathname} />
+              <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} />
               <SidebarUser user={user} />
             </div>
           </SheetContent>
         </Sheet>
-        <span className="text-sm font-semibold">DevPulse</span>
+        <span className="text-sm font-semibold tracking-wider uppercase text-foreground/90">DevPulse</span>
       </div>
 
       {/* Desktop: fixed sidebar */}

@@ -25,11 +25,11 @@ export default async function SessionsPage() {
   })
 
   return (
-    <div className="p-8 space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">Sessions</h1>
-        <p className="text-muted-foreground mt-1">
-          Track and review your coding sessions.
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-extrabold tracking-tight text-white">Sessions</h1>
+        <p className="text-sm text-muted-foreground/60 font-medium">
+          Real-time coding duration timer and details ledger of your development sprints.
         </p>
       </div>
       <SessionTimer workspaceId={membership.workspaceId} />

@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 }
 
+module.exports = {
+  allowedDevOrigins: ["100.105.110.2"],
+};
+
 export default withSentryConfig(nextConfig, {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options

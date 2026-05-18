@@ -64,8 +64,13 @@ export default async function DashboardPage() {
   const totalSessions = Number(totalResult[0]?.count ?? 0)
 
   return (
-    <div className="p-8 space-y-8">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-extrabold tracking-tight text-white">Dashboard</h1>
+        <p className="text-sm text-muted-foreground/60 font-medium">
+          Monitor your programming productivity, streak milestones, and workspace analytics.
+        </p>
+      </div>
 
       <DashboardOverview
         streak={streak}
@@ -74,59 +79,100 @@ export default async function DashboardPage() {
         totalSessions={totalSessions}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Activity</CardTitle>
+      <Card className="border border-white/[0.04] bg-[#0a0a0b] overflow-hidden relative">
+        <CardHeader className="p-6">
+          <CardTitle className="text-lg font-bold text-white">Activity</CardTitle>
+          <p className="text-xs text-muted-foreground/50 mt-1 font-medium">
+            Daily coding contributions tracked across the workspace.
+          </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-6 pb-6 pt-0">
           <ActivityHeatmap data={heatmapData} days={52} />
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Sessions</CardTitle>
+      <Card className="border border-white/[0.04] bg-[#0a0a0b] overflow-hidden relative">
+        <CardHeader className="p-6 pb-4">
+          <CardTitle className="text-lg font-bold text-white">Recent Sessions</CardTitle>
+          <p className="text-xs text-muted-foreground/50 mt-1 font-medium">
+            Detailed ledger of your latest active development sessions.
+          </p>
         </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Project</TableHead>
-                <TableHead>Language</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentSessions.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    className="text-center text-muted-foreground"
-                  >
-                    No sessions yet
-                  </TableCell>
+        <CardContent className="px-6 pb-6 pt-0">
+          {/* Desktop structured table view */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent border-white/[0.04]">
+                  <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Project</TableHead>
+                  <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Language</TableHead>
+                  <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Duration</TableHead>
+                  <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Date</TableHead>
                 </TableRow>
-              ) : (
-                recentSessions.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-medium">
-                      {s.project ?? "Untagged"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {s.language ?? "Unknown"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{formatDuration(s.durationSeconds)}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(s.startedAt)}
+              </TableHeader>
+              <TableBody>
+                {recentSessions.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="text-center text-muted-foreground/60 py-8"
+                    >
+                      No sessions yet
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  recentSessions.map((s) => (
+                    <TableRow key={s.id} className="hover:bg-white/[0.01] border-white/[0.04] transition-colors">
+                      <TableCell className="font-semibold text-white">
+                        {s.project ?? "Untagged"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="bg-white/[0.04] border-none text-white/80 hover:bg-white/[0.08] text-xs font-semibold px-2 py-0.5">
+                          {s.language ?? "Unknown"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-white/80 font-medium">{formatDuration(s.durationSeconds)}</TableCell>
+                      <TableCell className="text-muted-foreground/60 font-medium">
+                        {formatDate(s.startedAt)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile responsive card list view */}
+          <div className="space-y-3.5 md:hidden">
+            {recentSessions.length === 0 ? (
+              <div className="text-center text-muted-foreground/60 py-8 text-sm">
+                No sessions yet
+              </div>
+            ) : (
+              recentSessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex flex-col gap-3 rounded-xl border border-white/[0.04] bg-[#0c0c0e] p-4 transition-all hover:border-white/[0.1] hover:bg-white/[0.01] active:scale-[0.98]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sm text-white">
+                      {s.project ?? "Untagged"}
+                    </span>
+                    <Badge variant="secondary" className="bg-white/[0.04] border-none text-white/80 text-xs px-2 py-0.5 font-semibold">
+                      {s.language ?? "Unknown"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground/60 font-medium">
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      {formatDuration(s.durationSeconds)}
+                    </span>
+                    <span>{formatDate(s.startedAt)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

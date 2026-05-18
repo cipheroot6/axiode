@@ -10,9 +10,11 @@ import { formatDuration } from "@/lib/utils"
 
 export async function getExportData(
   workspaceId: string,
-  from: Date,
-  to: Date
+  fromStr: string,
+  toStr: string
 ) {
+  const from = new Date(fromStr)
+  const to = new Date(toStr)
   const session = await getSession()
   const userId = session?.user?.id
   if (!userId) return { error: "Not authenticated" }

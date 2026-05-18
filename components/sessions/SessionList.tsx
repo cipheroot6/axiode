@@ -24,49 +24,92 @@ interface SessionListProps {
 
 export function SessionList({ sessions }: SessionListProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent Sessions</CardTitle>
+    <Card className="border border-white/[0.04] bg-[#0a0a0b] overflow-hidden relative">
+      <CardHeader className="p-6 pb-4">
+        <CardTitle className="text-lg font-bold text-white">Recent Sessions</CardTitle>
+        <p className="text-xs text-muted-foreground/50 mt-1 font-medium">
+          Detailed ledger of your latest active development sessions.
+        </p>
       </CardHeader>
-      <CardContent className="p-0">
-        {sessions.length === 0 ? (
-          <div className="text-center text-muted-foreground py-8">
-            No sessions yet.
-          </div>
-        ) : (
+      <CardContent className="px-6 pb-6 pt-0">
+        {/* Desktop structured table view */}
+        <div className="hidden md:block">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Project</TableHead>
-                <TableHead>Language</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Date</TableHead>
+              <TableRow className="hover:bg-transparent border-white/[0.04]">
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Project</TableHead>
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Language</TableHead>
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Duration</TableHead>
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sessions.map((session) => (
-                <TableRow key={session.id}>
-                  <TableCell className="font-medium">
-                    {session.project ?? "—"}
-                  </TableCell>
-                  <TableCell>
-                    {session.language ? (
-                      <Badge variant="secondary">{session.language}</Badge>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDuration(session.durationSeconds)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDate(session.startedAt)}
+              {sessions.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={4}
+                    className="text-center text-muted-foreground/60 py-8"
+                  >
+                    No sessions yet
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                sessions.map((s) => (
+                  <TableRow key={s.id} className="hover:bg-white/[0.01] border-white/[0.04] transition-colors">
+                    <TableCell className="font-semibold text-white">
+                      {s.project ?? "Untagged"}
+                    </TableCell>
+                    <TableCell>
+                      {s.language ? (
+                        <Badge variant="secondary" className="bg-white/[0.04] border-none text-white/80 hover:bg-white/[0.08] text-xs font-semibold px-2 py-0.5">
+                          {s.language}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground/50 text-xs">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-white/80 font-medium">{formatDuration(s.durationSeconds)}</TableCell>
+                    <TableCell className="text-muted-foreground/60 font-medium">
+                      {formatDate(s.startedAt)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
-        )}
+        </div>
+
+        {/* Mobile responsive card list view */}
+        <div className="space-y-3.5 md:hidden">
+          {sessions.length === 0 ? (
+            <div className="text-center text-muted-foreground/60 py-8 text-sm">
+              No sessions yet
+            </div>
+          ) : (
+            sessions.map((s) => (
+              <div
+                key={s.id}
+                className="flex flex-col gap-3 rounded-xl border border-white/[0.04] bg-[#0c0c0e] p-4 transition-all hover:border-white/[0.1] hover:bg-white/[0.01] active:scale-[0.98]"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-sm text-white">
+                    {s.project ?? "Untagged"}
+                  </span>
+                  <Badge variant="secondary" className="bg-white/[0.04] border-none text-white/80 text-xs px-2 py-0.5 font-semibold">
+                    {s.language ?? "Unknown"}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground/60 font-medium">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {formatDuration(s.durationSeconds)}
+                  </span>
+                  <span>{formatDate(s.startedAt)}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </CardContent>
     </Card>
   )

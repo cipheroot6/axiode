@@ -58,22 +58,24 @@ export function ActivityHeatmap({
   }, [data, days])
 
   return (
-    <div className="space-y-2">
-      <div className="flex gap-[2px]">
-        {heatmap.map((week, wi) => (
-          <div key={wi} className="flex flex-col gap-[2px]">
-            {week.map((day, di) => (
-              <div
-                key={di}
-                className={`rounded-sm ${day.intensity}`}
-                style={{ width: cellSize, height: cellSize }}
-                title={`${format(day.date, "MMM d, yyyy")}: ${Math.round(day.seconds / 60)} min`}
-              />
-            ))}
-          </div>
-        ))}
+    <div className="space-y-4">
+      <div className="overflow-x-auto pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-thin">
+        <div className="flex gap-[2px] min-w-[730px]">
+          {heatmap.map((week, wi) => (
+            <div key={wi} className="flex flex-col gap-[2px]">
+              {week.map((day, di) => (
+                <div
+                  key={di}
+                  className={`rounded-[2px] transition-all hover:ring-1 hover:ring-white/30 cursor-pointer ${day.intensity}`}
+                  style={{ width: cellSize, height: cellSize }}
+                  title={`${format(day.date, "MMM d, yyyy")}: ${Math.round(day.seconds / 60)} min`}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground/60 select-none">
         <span>Less</span>
         <div className="flex gap-[2px]">
           <div className="size-3 rounded-sm bg-muted" />

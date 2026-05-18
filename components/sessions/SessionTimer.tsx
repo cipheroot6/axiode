@@ -94,7 +94,7 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
 
   return (
     <>
-      <Card>
+      <Card className="border border-white/[0.04] bg-[#0a0a0b] overflow-hidden relative">
         <CardContent className="flex flex-col items-center gap-6 py-8">
           <div className="text-4xl font-mono tabular-nums tracking-wider">
             {formattedTime}
