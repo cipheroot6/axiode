@@ -8,8 +8,9 @@ import { eq, and, count } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
-import { APP_URL, TRIAL } from "@/lib/constants"
+import { APP_URL } from "@/lib/constants"
 import { getMaxDevs } from "@/lib/permissions"
+import { z } from "zod"
 
 export async function inviteMember(data: { email: string; role: "member" | "viewer" }) {
   const session = await getSession()
@@ -118,6 +119,9 @@ export async function acceptInvite(token: string) {
 export async function revokeInvite(inviteId: string) {
   const session = await getSession()
   if (!session?.user?.id) return { error: "Unauthorized" }
+
+  const parsed = z.string().uuid().safeParse(inviteId)
+  if (!parsed.success) return { error: "Invalid invite ID format" }
 
   const invite = await db.query.workspaceInvites.findFirst({
     where: eq(workspaceInvites.id, inviteId),

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server"
 import crypto from "crypto"
+import { db } from "@/lib/db"
+import { githubConnections, githubEvents, workspaceMembers } from "@/lib/db/schema"
+import { syncUserGitHub } from "@/lib/github/sync"
+import { eq } from "drizzle-orm"
 
 export async function POST(request: Request) {
   const body = await request.text()
@@ -17,14 +21,83 @@ export async function POST(request: Request) {
 
   const expectedSig = "sha256=" + crypto.createHmac("sha256", secret).update(body).digest("hex")
 
-  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))) {
+  const sigBuffer = Buffer.from(signature, "utf-8")
+  const expectedBuffer = Buffer.from(expectedSig, "utf-8")
+
+  if (sigBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 })
   }
 
-  // Parse and handle the event
   const payload = JSON.parse(body)
-  
-  console.log(`GitHub webhook received: ${event} for repo ${payload?.repository?.full_name}`)
+
+  let eventType: "push" | "pull_request" | "review" | null = null
+  if (event === "push") eventType = "push"
+  else if (event === "pull_request") eventType = "pull_request"
+  else if (event === "pull_request_review") eventType = "review"
+
+  if (!eventType) {
+    return NextResponse.json({ received: true, skipped: "unknown event" })
+  }
+
+  const repo = payload.repository?.full_name
+  if (!repo) {
+    return NextResponse.json({ received: true, skipped: "no repository" })
+  }
+
+  let sha: string | null = null
+  let message: string | null = null
+  let occurredAt: Date
+
+  if (eventType === "push") {
+    sha = payload.after ?? null
+    message = payload.head_commit?.message?.slice(0, 200) ?? null
+    occurredAt = payload.head_commit?.timestamp
+      ? new Date(payload.head_commit.timestamp)
+      : new Date()
+  } else if (eventType === "pull_request") {
+    sha = payload.pull_request?.head?.sha ?? null
+    message = payload.pull_request?.title?.slice(0, 200) ?? null
+    occurredAt = payload.pull_request?.updated_at
+      ? new Date(payload.pull_request.updated_at)
+      : new Date()
+  } else {
+    sha = payload.review?.commit_id ?? null
+    message = null
+    occurredAt = payload.review?.submitted_at
+      ? new Date(payload.review.submitted_at)
+      : new Date()
+  }
+
+  const language = payload.repository?.language ?? null
+
+  const connection = await db.query.githubConnections.findFirst({
+    where: eq(githubConnections.githubUserId, String(payload.sender.id)),
+  })
+
+  if (!connection) {
+    return NextResponse.json({ received: true, skipped: "no connection" })
+  }
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: eq(workspaceMembers.userId, connection.userId),
+  })
+
+  if (!membership) {
+    return NextResponse.json({ received: true, skipped: "no workspace" })
+  }
+
+  await db.insert(githubEvents).values({
+    userId: connection.userId,
+    workspaceId: membership.workspaceId,
+    repo,
+    eventType,
+    language,
+    sha,
+    message,
+    occurredAt,
+  }).onConflictDoNothing()
+
+  await syncUserGitHub(connection.userId)
 
   return NextResponse.json({ received: true, event })
 }

@@ -1,9 +1,9 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { workspaceMembers } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
-import { SessionTimer } from "@/components/sessions"
+import { workspaceMembers, codingSessions } from "@/lib/db/schema"
+import { eq, desc } from "drizzle-orm"
+import { SessionTimer, SessionList } from "@/components/sessions"
 
 export default async function SessionsPage() {
   const session = await getSession()
@@ -18,10 +18,22 @@ export default async function SessionsPage() {
 
   if (!membership) redirect("/onboarding")
 
+  const recentSessions = await db.query.codingSessions.findMany({
+    where: eq(codingSessions.workspaceId, membership.workspaceId),
+    orderBy: desc(codingSessions.startedAt),
+    limit: 20,
+  })
+
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold mb-6">Sessions</h1>
+    <div className="p-8 space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold">Sessions</h1>
+        <p className="text-muted-foreground mt-1">
+          Track and review your coding sessions.
+        </p>
+      </div>
       <SessionTimer workspaceId={membership.workspaceId} />
+      <SessionList sessions={recentSessions} />
     </div>
   )
 }

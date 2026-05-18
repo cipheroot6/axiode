@@ -10,6 +10,7 @@ import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
 import { APP_URL } from "@/lib/constants"
 import { TRIAL } from "@/lib/constants"
+import { z } from "zod"
 
 export async function createWorkspace(data: unknown) {
   const session = await getSession()
@@ -53,6 +54,12 @@ export async function createWorkspace(data: unknown) {
 export async function removeMember(workspaceId: string, userId: string) {
   const session = await getSession()
   if (!session?.user?.id) return { error: "Unauthorized" }
+
+  const parsedWorkspace = z.string().uuid().safeParse(workspaceId)
+  const parsedUser = z.string().uuid().safeParse(userId)
+  if (!parsedWorkspace.success || !parsedUser.success) {
+    return { error: "Invalid ID format" }
+  }
 
   const membership = await db.query.workspaceMembers.findFirst({
     where: and(

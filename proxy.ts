@@ -5,18 +5,27 @@ import { aj, ajAuth } from "@/lib/arcjet/client"
 export const proxy = auth(async (req) => {
   const { pathname } = req.nextUrl
 
-  const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/signup") || pathname.startsWith("/forgot-password")
+  const isAuthPageRoute = pathname.startsWith("/login") || pathname.startsWith("/signup") || pathname.startsWith("/forgot-password")
+  const isAuthApiRoute = pathname.startsWith("/api/auth/callback/credentials")
+  const isAuthRoute = isAuthPageRoute || isAuthApiRoute
   
   // Step 1: Arcjet security check
   const arcjetClient = isAuthRoute ? ajAuth : aj
   const decision = await arcjetClient.protect(req, { requested: 1 })
   
   if (decision.isDenied()) {
-    if (decision.reason.isRateLimit()) {
-      return NextResponse.json({ error: "Too Many Requests" }, { status: 429 })
-    } else {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-    }
+    const deniedResponse = decision.reason.isRateLimit()
+      ? NextResponse.json({ error: "Too Many Requests" }, { status: 429 })
+      : NextResponse.json({ error: "Forbidden" }, { status: 403 })
+
+    // Inject security headers to rate limit responses
+    deniedResponse.headers.set("X-Content-Type-Options", "nosniff")
+    deniedResponse.headers.set("X-Frame-Options", "DENY")
+    deniedResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+    deniedResponse.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+    deniedResponse.headers.set("Content-Security-Policy", csp)
+    return deniedResponse
   }
 
   const isMarketingRoute = (pathname === "/" || pathname.startsWith("/pricing")) && !pathname.startsWith("/join")
@@ -33,17 +42,29 @@ export const proxy = auth(async (req) => {
   ]
   const isDashboardRoute = dashboardRoutes.some(route => pathname.startsWith(route)) || pathname.startsWith("/api/user")
 
+  let response: NextResponse
+
   // Redirect unauthenticated users trying to access dashboard routes to /login
   if (isDashboardRoute && !req.auth) {
-    return NextResponse.redirect(new URL("/login", req.url))
+    response = NextResponse.redirect(new URL("/login", req.url))
+  }
+  // Redirect authenticated users trying to access auth pages or marketing routes to /dashboard
+  else if ((isAuthPageRoute || isMarketingRoute) && req.auth) {
+    response = NextResponse.redirect(new URL("/dashboard", req.url))
+  } else {
+    response = NextResponse.next()
   }
 
-  // Redirect authenticated users trying to access auth or marketing routes to /dashboard
-  if ((isAuthRoute || isMarketingRoute) && req.auth) {
-    return NextResponse.redirect(new URL("/dashboard", req.url))
-  }
+  // Inject security headers to normal responses
+  response.headers.set("X-Content-Type-Options", "nosniff")
+  response.headers.set("X-Frame-Options", "DENY")
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+  
+  const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+  response.headers.set("Content-Security-Policy", csp)
 
-  return NextResponse.next()
+  return response
 })
 
 export const config = {

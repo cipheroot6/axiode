@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createHmac } from "crypto"
+import { createHmac, timingSafeEqual } from "crypto"
 import { db } from "@/lib/db"
 import { workspaces } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
@@ -9,7 +9,15 @@ function verifySignature(rawBody: string, signature: string): boolean {
   if (!secret) return false
   const hmac = createHmac("sha256", secret)
   const digest = hmac.update(rawBody).digest("hex")
-  return digest === signature
+
+  const digestBuffer = Buffer.from(digest, "utf-8")
+  const signatureBuffer = Buffer.from(signature, "utf-8")
+
+  if (digestBuffer.length !== signatureBuffer.length) {
+    return false
+  }
+
+  return timingSafeEqual(digestBuffer, signatureBuffer)
 }
 
 function mapStatus(lsStatus?: string): "active" | "trialing" | "past_due" | "canceled" {

@@ -3,16 +3,30 @@
 import { createCheckout, configureLemonSqueezy } from "@/lib/lemonsqueezy/client"
 import { LS_PLANS } from "@/lib/lemonsqueezy/plans"
 import { db } from "@/lib/db"
-import { workspaces } from "@/lib/db/schema"
+import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
-import { eq } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import { redirect } from "next/navigation"
 import type { Plan } from "@/types"
+import { z } from "zod"
 
 export async function createCheckoutSession(workspaceId: string, planKey: Plan) {
   const session = await getSession()
   const user = session?.user
   if (!user?.id) return { error: "Not authenticated" }
+
+  const parsedUuid = z.string().uuid().safeParse(workspaceId)
+  if (!parsedUuid.success) return { error: "Invalid workspace ID format" }
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      eq(workspaceMembers.userId, user.id)
+    ),
+  })
+  if (!membership || membership.role !== "owner") {
+    return { error: "Only workspace owners can manage billing" }
+  }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),
@@ -56,7 +70,21 @@ export async function createCheckoutSession(workspaceId: string, planKey: Plan) 
 
 export async function openCustomerPortal(workspaceId: string) {
   const session = await getSession()
-  if (!session?.user) return { error: "Not authenticated" }
+  const user = session?.user
+  if (!user?.id) return { error: "Not authenticated" }
+
+  const parsedUuid = z.string().uuid().safeParse(workspaceId)
+  if (!parsedUuid.success) return { error: "Invalid workspace ID format" }
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      eq(workspaceMembers.userId, user.id)
+    ),
+  })
+  if (!membership) {
+    return { error: "Not authorized to access this workspace billing" }
+  }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),

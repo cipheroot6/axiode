@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 import { eq, desc } from "drizzle-orm"
 import { ApiKeyManager } from "./api-key-manager"
+import { ProfileForm } from "@/components/settings/profile-form"
 
 export default async function SettingsPage() {
   const session = await getSession()
@@ -22,10 +23,13 @@ export default async function SettingsPage() {
       <h1 className="text-2xl font-bold">Settings</h1>
 
       <section>
-        <h2 className="text-lg font-semibold mb-4">Profile Settings</h2>
-        <p className="text-sm text-muted-foreground">
-          Profile settings coming soon.
-        </p>
+        <ProfileForm
+          user={{
+            name: session.user.name ?? null,
+            email: session.user.email ?? "",
+            image: session.user.image ?? null,
+          }}
+        />
       </section>
 
       <section>

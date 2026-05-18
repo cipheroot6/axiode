@@ -9,6 +9,7 @@ import {
   getCodingStreak,
 } from "@/lib/db/queries/analytics"
 import { ActivityHeatmap } from "@/components/charts"
+import { DashboardOverview } from "@/components/dashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Table,
@@ -66,49 +67,12 @@ export default async function DashboardPage() {
     <div className="p-8 space-y-8">
       <h1 className="text-2xl font-bold">Dashboard</h1>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Coding Streak</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{streak}</div>
-            <p className="text-xs text-muted-foreground">consecutive days</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Hours This Week</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {Math.round(weeklyTotalSeconds / 3600)}
-            </div>
-            <p className="text-xs text-muted-foreground">hours logged</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Top Language</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold truncate">{topLanguage}</div>
-            <p className="text-xs text-muted-foreground">last 30 days</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Sessions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{totalSessions}</div>
-            <p className="text-xs text-muted-foreground">all time</p>
-          </CardContent>
-        </Card>
-      </div>
+      <DashboardOverview
+        streak={streak}
+        weeklyTotalSeconds={weeklyTotalSeconds}
+        topLanguage={topLanguage}
+        totalSessions={totalSessions}
+      />
 
       <Card>
         <CardHeader>
