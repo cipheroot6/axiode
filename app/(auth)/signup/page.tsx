@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -29,6 +29,14 @@ import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 
 export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="w-full max-w-[360px] mx-auto mt-20 text-center text-muted-foreground">Loading...</div>}>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
