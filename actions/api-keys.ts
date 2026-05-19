@@ -18,8 +18,11 @@ export const generateApiKey = safeAction(async (name: string) => {
   const session = await getSession()
   if (!session?.user?.id) throw new AuthError()
 
-  const trimmedName = name?.trim()
-  if (!trimmedName || typeof name !== "string") {
+  if (typeof name !== "string") {
+    throw new ValidationError("Name is required and must be a string.")
+  }
+  const trimmedName = name.trim()
+  if (!trimmedName) {
     throw new ValidationError("Name is required.")
   }
   if (trimmedName.length > 100) {

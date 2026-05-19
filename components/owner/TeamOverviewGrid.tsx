@@ -38,7 +38,7 @@ function getInitials(name: string | null): string {
     .slice(0, 2)
 }
 
-function RoleCell({ member }: { member: TeamMember }) {
+function RoleCell({ member, workspaceId }: { member: TeamMember; workspaceId: string }) {
   const formRef = useRef<HTMLFormElement>(null)
 
   if (member.role === "primary_owner") {
@@ -65,6 +65,7 @@ function RoleCell({ member }: { member: TeamMember }) {
       onChange={() => formRef.current?.requestSubmit()}
       className="flex items-center"
     >
+      <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="userId" value={member.userId} />
       <select
         name="role"
@@ -80,8 +81,10 @@ function RoleCell({ member }: { member: TeamMember }) {
 
 export function TeamOverviewGrid({
   members,
+  workspaceId,
 }: {
   members: TeamMember[]
+  workspaceId: string
 }) {
   return (
     <div className="rounded-xl border border-white/[0.06] overflow-hidden">
@@ -120,7 +123,7 @@ export function TeamOverviewGrid({
                 {member.email ?? "—"}
               </TableCell>
               <TableCell>
-                <RoleCell member={member} />
+                <RoleCell member={member} workspaceId={workspaceId} />
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {formatDuration(member.totalSeconds)}

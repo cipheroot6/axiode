@@ -7,6 +7,7 @@ import { getBillingInsights } from "@/lib/db/queries/owner"
 import { formatDuration } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BillingInsightsDashboard } from "@/components/owner/BillingInsightsDashboard"
+import { headers } from "next/headers"
 
 export default async function InsightsPage() {
   const session = await getSession()
@@ -20,7 +21,9 @@ export default async function InsightsPage() {
   })
   if (!membership) redirect("/dashboard")
 
-  const insights = await getBillingInsights(membership.workspaceId)
+  const headersList = await headers()
+  const timezone = headersList.get("x-vercel-ip-timezone") || "UTC"
+  const insights = await getBillingInsights(membership.workspaceId, timezone)
 
   const totalHighRiskSeconds =
     insights.microSessions.totalSeconds + insights.offHoursWork.totalSeconds

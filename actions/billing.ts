@@ -10,7 +10,7 @@ import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { redirect } from "next/navigation"
 import type { Plan } from "@/types"
 import { safeAction } from "@/lib/safe-action"
-import { AuthError, NotFoundError, ValidationError } from "@/lib/errors"
+import { AuthError, NotFoundError, ValidationError, ForbiddenError } from "@/lib/errors"
 
 export const createCheckoutSession = safeAction(async (workspaceId: string, planKey: Plan) => {
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner"])
@@ -80,4 +80,3 @@ export const openCustomerPortal = safeAction(async (workspaceId: string) => {
 })
 
 // Quick helper to allow clean imports in billing
-import { ForbiddenError } from "@/lib/errors"

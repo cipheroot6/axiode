@@ -13,6 +13,8 @@ export async function resolve(specifier, context, nextResolve) {
     targetUrl = pathToFileURL(join(rootDir, "lib", "auth", "helpers-mock.ts")).href
   } else if (specifier === "@/lib/db") {
     targetUrl = pathToFileURL(join(rootDir, "lib", "db", "db-mock.ts")).href
+  } else if (specifier === "@/lib/upstash/redis") {
+    targetUrl = pathToFileURL(join(rootDir, "lib", "upstash", "redis-mock.ts")).href
   } else if (specifier.startsWith("@/")) {
     const rel = specifier.slice(2)
     const absPath = join(rootDir, rel)

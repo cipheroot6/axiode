@@ -22,6 +22,7 @@ export default function BrevoProvider(
 }
 
 function buildMagicLinkEmail(url: string): string {
+  const escapedUrl = escapeHtml(url)
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -48,7 +49,7 @@ function buildMagicLinkEmail(url: string): string {
               <table cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="border-radius:10px;background:#6366f1;">
-                    <a href="${url}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:14px;font-weight:600;color:#fff;text-decoration:none;letter-spacing:0.01em;">
+                    <a href="${escapedUrl}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:14px;font-weight:600;color:#fff;text-decoration:none;letter-spacing:0.01em;">
                       Sign in to DevPulse →
                     </a>
                   </td>
@@ -66,4 +67,13 @@ function buildMagicLinkEmail(url: string): string {
 </body>
 </html>
   `
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }

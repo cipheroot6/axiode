@@ -1,13 +1,10 @@
 import { withSentryConfig } from "@sentry/nextjs"
 import type { NextConfig } from "next"
 
-const nextConfig: NextConfig = {
+const nextConfig = {
   poweredByHeader: false,
-}
-
-module.exports = {
   allowedDevOrigins: ["100.105.110.2"],
-};
+} as unknown as NextConfig
 
 export default withSentryConfig(nextConfig, {
   // For all available options, see:

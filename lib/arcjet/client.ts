@@ -10,8 +10,8 @@ const isDev = process.env.NODE_ENV === "development";
 export const ajBase = arcjet({
   key: process.env.ARCJET_KEY!,
   rules: [
-    // Use DRY_RUN mode for shield to detect without blocking legitimate traffic
-    shield({ mode: "DRY_RUN" }),
+    // Use dynamic mode for shield: DRY_RUN in dev, LIVE in prod
+    shield({ mode: isDev ? "DRY_RUN" : "LIVE" }),
     detectBot({
       mode: isDev ? "DRY_RUN" : "LIVE",
       allow: ["CATEGORY:SEARCH_ENGINE"],

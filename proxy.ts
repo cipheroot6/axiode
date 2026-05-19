@@ -70,28 +70,154 @@ export const proxy = auth(async (req) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title} - DevPulse</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { background-color: #000000; color: #f4f4f5; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background-color: #000000;
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      position: relative;
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      margin: 0;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    * { box-sizing: border-box; }
+    .grid-pattern {
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(to right, rgba(31,31,31,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(31,31,31,0.07) 1px, transparent 1px);
+      background-size: 4rem 4rem;
+      mask-image: radial-gradient(ellipse 60% 50% at 50% 0%, #000 70%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 60% 50% at 50% 0%, #000 70%, transparent 100%);
+      pointer-events: none;
+    }
+    .glow {
+      position: absolute;
+      top: -10rem;
+      height: 600px;
+      width: 800px;
+      background: linear-gradient(to bottom, rgba(239, 68, 68, 0.05), transparent);
+      border-radius: 9999px;
+      filter: blur(120px);
+      pointer-events: none;
+    }
+    .card {
+      position: relative;
+      max-width: 28rem;
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background-color: rgba(10, 10, 10, 0.6);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border-radius: 1rem;
+      padding: 2rem;
+      box-shadow: 0 32px 64px -16px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+      z-index: 10;
+    }
+    @media (min-width: 640px) {
+      .card {
+        padding: 2.5rem;
+      }
+    }
+    .icon-container {
+      margin-left: auto;
+      margin-right: auto;
+      display: flex;
+      height: 4rem;
+      width: 4rem;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      background-color: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      color: rgb(248, 113, 113);
+      margin-bottom: 1.5rem;
+    }
+    .icon-svg {
+      height: 2rem;
+      width: 2rem;
+    }
+    .space-y-2 > * + * {
+      margin-top: 0.5rem;
+    }
+    .subtitle {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.25em;
+      color: rgb(248, 113, 113);
+      margin: 0;
+    }
+    .title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin: 0;
+    }
+    @media (min-width: 640px) {
+      .title {
+        font-size: 1.875rem;
+      }
+    }
+    .desc {
+      font-size: 0.875rem;
+      color: rgb(161, 161, 170);
+      line-height: 1.625;
+      max-width: 24rem;
+      margin-left: auto;
+      margin-right: auto;
+      margin-top: 0.5rem;
+    }
+    .btn-container {
+      padding-top: 1.5rem;
+    }
+    .btn {
+      display: inline-flex;
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+      height: 2.75rem;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+      font-weight: 600;
+      background-color: #ffffff;
+      color: #000000;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 15px -3px rgba(255, 255, 255, 0.05);
+      border: none;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background-color: rgb(228, 228, 231);
+    }
   </style>
 </head>
-<body class="relative flex min-h-screen flex-col items-center justify-center p-6 text-center overflow-hidden">
-  <div class="absolute inset-0 bg-[linear-gradient(to_right,#1f1f1f12_1px,transparent_1px),linear-gradient(to_bottom,#1f1f1f12_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none"></div>
-  <div class="absolute -top-40 h-[600px] w-[800px] bg-gradient-to-b from-red-500/5 via-transparent to-transparent rounded-full blur-[120px] pointer-events-none"></div>
+<body>
+  <div class="grid-pattern"></div>
+  <div class="glow"></div>
   
-  <div class="relative max-w-md w-full border border-white/[0.06] bg-neutral-950/60 backdrop-blur-2xl rounded-2xl p-8 sm:p-10 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.8)] overflow-hidden z-10">
-    <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 mb-6">
-      <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+  <div class="card">
+    <div class="icon-container">
+      <svg class="icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
       </svg>
     </div>
     <div class="space-y-2">
-      <p class="text-xs font-bold uppercase tracking-[0.25em] text-red-400">${subtitle}</p>
-      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">${title}</h1>
-      <p class="text-sm text-zinc-400 leading-relaxed max-w-sm mx-auto">${desc}</p>
+      <p class="subtitle">${subtitle}</p>
+      <h1 class="title">${title}</h1>
+      <p class="desc">${desc}</p>
     </div>
-    <div class="pt-6">
-      <a href="/dashboard" class="inline-flex w-full justify-center items-center h-11 px-6 font-semibold bg-white text-black hover:bg-zinc-200 transition-all rounded-xl shadow-lg shadow-white/5">
+    <div class="btn-container">
+      <a href="/dashboard" class="btn">
         Return to Dashboard
       </a>
     </div>
@@ -116,20 +242,45 @@ export const proxy = auth(async (req) => {
         "Permissions-Policy",
         "camera=(), microphone=(), geolocation=()",
       );
-      const csp =
-        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';";
+      deniedResponse.headers.set(
+        "Strict-Transport-Security",
+        "max-age=63072000; includeSubDomains; preload",
+      );
+      
+      const nonce = btoa(crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "");
+      const isDev = process.env.NODE_ENV === "development";
+      const scriptSrc = isDev
+        ? "'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com"
+        : `'self' 'nonce-${nonce}' 'strict-dynamic' https://*.sentry.io https://va.vercel-scripts.com`;
+      
+      const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
       deniedResponse.headers.set("Content-Security-Policy", csp);
       return deniedResponse;
     }
   }
+
+  const nonce = btoa(crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "");
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
 
   let response: NextResponse;
 
   // Redirect authenticated users away from auth pages and landing page
   if ((isAuthPageRoute || pathname === "/") && req.auth) {
     const callbackUrl = req.nextUrl.searchParams.get("callbackUrl");
+    let targetUrl = "/dashboard";
+    if (callbackUrl) {
+      try {
+        const parsedTarget = new URL(callbackUrl, req.url);
+        if (parsedTarget.origin === req.nextUrl.origin) {
+          targetUrl = callbackUrl;
+        }
+      } catch {
+        // Fallback to /dashboard
+      }
+    }
     response = NextResponse.redirect(
-      new URL(callbackUrl || "/dashboard", req.url),
+      new URL(targetUrl, req.url),
     );
   }
   // Redirect owners and co-owners away from member-only dev pages
@@ -140,7 +291,11 @@ export const proxy = auth(async (req) => {
   else if (isDashboardRoute && !req.auth) {
     response = NextResponse.redirect(new URL("/login", req.url));
   } else {
-    response = NextResponse.next();
+    response = NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
   }
 
   // Inject security headers to normal responses
@@ -151,9 +306,17 @@ export const proxy = auth(async (req) => {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",
   );
+  response.headers.set(
+    "Strict-Transport-Security",
+    "max-age=63072000; includeSubDomains; preload",
+  );
 
-  const csp =
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';";
+  const isDev = process.env.NODE_ENV === "development";
+  const scriptSrc = isDev
+    ? "'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com"
+    : `'self' 'nonce-${nonce}' 'strict-dynamic' https://*.sentry.io https://va.vercel-scripts.com`;
+
+  const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
   response.headers.set("Content-Security-Policy", csp);
 
   return response;

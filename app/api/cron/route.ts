@@ -3,7 +3,7 @@ import { verifySignatureAppRouter } from "@upstash/qstash/nextjs"
 import { db } from "@/lib/db"
 import { githubConnections, workspaces, codingSessions, users } from "@/lib/db/schema"
 import { qstash } from "@/lib/upstash/qstash"
-import { eq, and, lt, inArray } from "drizzle-orm"
+import { eq, and, lt, inArray, gt } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { PLANS } from "@/lib/constants"
 
@@ -30,10 +30,15 @@ async function handler() {
   await Promise.allSettled(syncPromises)
 
   // Fan out weekly report emails on Mondays
+  let emailsSent = 0
   if (isMonday) {
-    const allUsers = await db.select({ id: users.id }).from(users)
+    const cutoff = subDays(today, 7)
+    const activeUsers = await db
+      .selectDistinct({ id: codingSessions.userId })
+      .from(codingSessions)
+      .where(gt(codingSessions.endedAt, cutoff))
 
-    const emailPromises = allUsers.map((user, index) =>
+    const emailPromises = activeUsers.map((user, index) =>
       qstash.publishJSON({
         url: `${baseUrl}/api/worker/send-report`,
         body: { userId: user.id },
@@ -42,6 +47,7 @@ async function handler() {
     )
 
     await Promise.allSettled(emailPromises)
+    emailsSent = activeUsers.length
   }
 
   // ── Data retention enforcement ──────────────────────────────────────────────
@@ -65,21 +71,36 @@ async function handler() {
 
     const workspaceIds = affectedWorkspaces.map((w) => w.id)
 
-    await db
-      .delete(codingSessions)
-      .where(
-        and(
-          inArray(codingSessions.workspaceId, workspaceIds),
-          lt(codingSessions.endedAt, cutoff)
+    const BATCH_SIZE = 1000
+    let deletedCount = 0
+    do {
+      const idsToDelete = await db
+        .select({ id: codingSessions.id })
+        .from(codingSessions)
+        .where(
+          and(
+            inArray(codingSessions.workspaceId, workspaceIds),
+            lt(codingSessions.endedAt, cutoff)
+          )
         )
-      )
+        .limit(BATCH_SIZE)
+
+      if (idsToDelete.length === 0) break
+
+      const idList = idsToDelete.map((row) => row.id)
+      await db
+        .delete(codingSessions)
+        .where(inArray(codingSessions.id, idList))
+
+      deletedCount = idList.length
+    } while (deletedCount === BATCH_SIZE)
   }
   // ────────────────────────────────────────────────────────────────────────────
 
   return NextResponse.json({
     ok: true,
     githubSyncsQueued: connections.length,
-    emailsQueued: isMonday ? "yes" : "no",
+    emailsQueued: isMonday ? `yes (${emailsSent} sent)` : "no",
     retentionRan: true,
   })
 }

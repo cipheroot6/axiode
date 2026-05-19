@@ -4,12 +4,39 @@ const IV_LENGTH = 12
 async function getKey(): Promise<CryptoKey> {
   const raw = process.env.TOKEN_ENCRYPTION_KEY
   if (!raw) throw new Error("TOKEN_ENCRYPTION_KEY is not set")
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))
-  return crypto.subtle.importKey("raw", hash, { name: ALGORITHM }, false, ["encrypt", "decrypt"])
+  
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(raw),
+    "HKDF",
+    false,
+    ["deriveKey"]
+  )
+  
+  return crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new TextEncoder().encode("devpulse-token-encryption-salt"),
+      info: new TextEncoder().encode("devpulse-token-encryption-info"),
+    },
+    baseKey,
+    { name: ALGORITHM, length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  )
 }
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+function fromHex(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < hex.length; i += 2) {
+    bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16)
+  }
+  return bytes
 }
 
 export async function encrypt(text: string): Promise<string> {
@@ -21,3 +48,27 @@ export async function encrypt(text: string): Promise<string> {
   const ciphertext = combined.slice(0, -16)
   return `${toHex(iv)}:${toHex(authTag)}:${toHex(ciphertext)}`
 }
+
+export async function decrypt(encryptedText: string): Promise<string> {
+  const parts = encryptedText.split(":")
+  if (parts.length !== 3) {
+    throw new Error("Invalid encrypted text format")
+  }
+  const [ivHex, authTagHex, ciphertextHex] = parts
+  const iv = fromHex(ivHex)
+  const authTag = fromHex(authTagHex)
+  const ciphertext = fromHex(ciphertextHex)
+
+  const combined = new Uint8Array(ciphertext.length + authTag.length)
+  combined.set(ciphertext)
+  combined.set(authTag, ciphertext.length)
+
+  const key = await getKey()
+  const decrypted = await crypto.subtle.decrypt(
+    { name: ALGORITHM, iv: iv.buffer as ArrayBuffer },
+    key,
+    combined.buffer as ArrayBuffer
+  )
+  return new TextDecoder().decode(decrypted)
+}
+

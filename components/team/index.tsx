@@ -37,6 +37,7 @@ interface TeamMembersProps {
   currentUserId: string
   isOwner: boolean
   handleRemove: (formData: FormData) => Promise<void>
+  workspaceId?: string
 }
 
 function getInitials(name: string | null): string {
@@ -54,6 +55,7 @@ export function TeamMembers({
   currentUserId,
   isOwner,
   handleRemove,
+  workspaceId,
 }: TeamMembersProps) {
   return (
     <Card>
@@ -113,6 +115,7 @@ export function TeamMembers({
                     <TableCell className="text-right">
                       {member.role !== "primary_owner" && member.role !== "co_owner" && member.userId !== currentUserId && (
                         <form action={handleRemove}>
+                          {workspaceId && <input type="hidden" name="workspaceId" value={workspaceId} />}
                           <input type="hidden" name="userId" value={member.userId} />
                           <Button
                             type="submit"
@@ -137,9 +140,10 @@ export function TeamMembers({
 
 interface InviteMemberFormProps {
   handleInvite: (formData: FormData) => Promise<void>
+  workspaceId?: string
 }
 
-export function InviteMemberForm({ handleInvite }: InviteMemberFormProps) {
+export function InviteMemberForm({ handleInvite, workspaceId }: InviteMemberFormProps) {
   return (
     <Card>
       <CardHeader>
@@ -147,6 +151,7 @@ export function InviteMemberForm({ handleInvite }: InviteMemberFormProps) {
       </CardHeader>
       <CardContent>
         <form action={handleInvite} className="flex items-end gap-4">
+          {workspaceId && <input type="hidden" name="workspaceId" value={workspaceId} />}
           <div className="flex-1 space-y-1.5">
             <Label
               htmlFor="email"

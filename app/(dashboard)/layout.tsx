@@ -8,6 +8,7 @@ import { getTrialInsights } from "@/lib/db/queries/analytics"
 import { LockoutScreen } from "@/components/trial/LockoutScreen"
 import { DashboardShell } from "@/components/shared"
 import type { Role } from "@/types"
+import { headers } from "next/headers"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -29,7 +30,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   })
 
   if (workspace && isTrialExpired(workspace.trialEndsAt, workspace.subscriptionStatus)) {
-    const insights = await getTrialInsights(workspace.id)
+    const headersList = await headers()
+    const timezone = headersList.get("x-vercel-ip-timezone") || "UTC"
+    const insights = await getTrialInsights(workspace.id, timezone)
     return <LockoutScreen workspaceId={workspace.id} insights={insights} />
   }
 

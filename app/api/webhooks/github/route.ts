@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { db } from "@/lib/db"
 import { githubConnections, githubEvents, workspaceMembers } from "@/lib/db/schema"
-import { syncUserGitHub } from "@/lib/github/sync"
+import { qstash } from "@/lib/upstash/qstash"
 import { eq } from "drizzle-orm"
 import { handleApiError } from "@/lib/safe-action"
 import { AuthError, ValidationError, AppError } from "@/lib/errors"
@@ -100,7 +100,10 @@ export async function POST(request: Request) {
       occurredAt,
     }).onConflictDoNothing()
 
-    await syncUserGitHub(connection.userId)
+    await qstash.publishJSON({
+      url: `${process.env.NEXT_PUBLIC_APP_URL || "https://devpulse.app"}/api/worker/github-sync`,
+      body: { userId: connection.userId },
+    })
 
     return NextResponse.json({ received: true, event })
   } catch (error) {

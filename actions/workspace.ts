@@ -5,7 +5,7 @@ import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createWorkspaceSchema } from "@/lib/validations/workspace"
 import { eq, and } from "drizzle-orm"
-import { requireWorkspaceRole } from "@/lib/auth/guards"
+import { requireWorkspaceRole, invalidateWorkspaceMemberCache } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
@@ -45,15 +45,23 @@ export const createWorkspace = safeAction(async (data: unknown) => {
 
   const inviteToken = randomBytes(16).toString("hex")
 
-  const [workspace] = await db
-    .insert(workspaces)
-    .values({
-      name,
-      slug,
-      inviteToken,
-      trialEndsAt: addDays(new Date(), TRIAL.durationDays),
-    })
-    .returning()
+  let workspace;
+  try {
+    [workspace] = await db
+      .insert(workspaces)
+      .values({
+        name,
+        slug,
+        inviteToken,
+        trialEndsAt: addDays(new Date(), TRIAL.durationDays),
+      })
+      .returning()
+  } catch (error: any) {
+    if (error.code === "23505" || error.message?.includes("unique constraint") || error.message?.includes("workspaces_slug_unique")) {
+      throw new ConflictError("Slug already taken")
+    }
+    throw error
+  }
 
   if (!workspace?.id) throw new ValidationError("Failed to create workspace")
 
@@ -62,6 +70,8 @@ export const createWorkspace = safeAction(async (data: unknown) => {
     userId: session.user.id,
     role: "primary_owner",
   })
+
+  await invalidateWorkspaceMemberCache(workspace.id, session.user.id)
 
   revalidatePath("/dashboard")
   return {
@@ -77,6 +87,25 @@ export const removeMember = safeAction(async (workspaceId: string, userId: strin
     throw new ValidationError("Cannot remove yourself")
   }
 
+  // Fetch the target member's role to check permissions
+  const targetMember = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      eq(workspaceMembers.userId, userId)
+    ),
+  })
+
+  if (!targetMember) {
+    throw new ValidationError("Member not found in workspace")
+  }
+
+  // A co_owner cannot remove the primary_owner or other co_owners.
+  if (guard.data.role === "co_owner") {
+    if (targetMember.role === "primary_owner" || targetMember.role === "co_owner") {
+      throw new ForbiddenError("Co-owners cannot remove the primary owner or other co-owners.")
+    }
+  }
+
   await db
     .delete(workspaceMembers)
     .where(
@@ -85,6 +114,8 @@ export const removeMember = safeAction(async (workspaceId: string, userId: strin
         eq(workspaceMembers.userId, userId)
       )
     )
+
+  await invalidateWorkspaceMemberCache(workspaceId, userId)
 
   revalidatePath("/team/members")
 })

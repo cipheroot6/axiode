@@ -79,7 +79,7 @@ export default async function TeamOverviewPage() {
         </Card>
       </div>
 
-      <TeamOverviewGrid members={members} />
+      <TeamOverviewGrid members={members} workspaceId={membership.workspaceId} />
     </div>
   )
 }

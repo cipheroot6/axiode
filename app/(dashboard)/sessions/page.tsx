@@ -2,7 +2,7 @@ import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers, codingSessions } from "@/lib/db/schema"
-import { eq, desc } from "drizzle-orm"
+import { eq, and, desc } from "drizzle-orm"
 import { SessionTimer, SessionList } from "@/components/sessions"
 
 export default async function SessionsPage() {
@@ -19,7 +19,12 @@ export default async function SessionsPage() {
   if (!membership) redirect("/onboarding")
 
   const recentSessions = await db.query.codingSessions.findMany({
-    where: eq(codingSessions.workspaceId, membership.workspaceId),
+    where: (membership.role === "primary_owner" || membership.role === "co_owner")
+      ? eq(codingSessions.workspaceId, membership.workspaceId)
+      : and(
+          eq(codingSessions.workspaceId, membership.workspaceId),
+          eq(codingSessions.userId, userId)
+        ),
     orderBy: desc(codingSessions.startedAt),
     limit: 20,
   })

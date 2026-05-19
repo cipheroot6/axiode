@@ -46,9 +46,10 @@ export async function getLanguageBreakdown(userId: string, days: number) {
 
 export async function getCodingStreak(userId: string): Promise<number> {
   const sessions = await db
-    .select({ date: sql<string>`DISTINCT DATE(started_at)` })
+    .select({ date: sql<string>`DATE(started_at)` })
     .from(codingSessions)
     .where(eq(codingSessions.userId, userId))
+    .groupBy(sql`DATE(started_at)`)
     .orderBy(sql`DATE(started_at) DESC`)
 
   let streak = 0
@@ -140,7 +141,7 @@ export async function getMicroSessions(workspaceId: string) {
   }
 }
 
-export async function getOffHoursWork(workspaceId: string) {
+export async function getOffHoursWork(workspaceId: string, timezone: string = "UTC") {
   const rows = await db
     .select({
       count: sql<number>`COUNT(*)`,
@@ -151,9 +152,9 @@ export async function getOffHoursWork(workspaceId: string) {
       and(
         eq(codingSessions.workspaceId, workspaceId),
         sql`(
-          EXTRACT(DOW FROM started_at) IN (0, 6)
-          OR EXTRACT(HOUR FROM started_at) < 9
-          OR EXTRACT(HOUR FROM started_at) >= 17
+          EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) IN (0, 6)
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) < 9
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) >= 17
         )`
       )
     )
@@ -164,10 +165,10 @@ export async function getOffHoursWork(workspaceId: string) {
   }
 }
 
-export async function getTrialInsights(workspaceId: string) {
+export async function getTrialInsights(workspaceId: string, timezone: string = "UTC") {
   const [micro, offHours, devCountResult] = await Promise.all([
     getMicroSessions(workspaceId),
-    getOffHoursWork(workspaceId),
+    getOffHoursWork(workspaceId, timezone),
     db
       .select({ value: sql<number>`COUNT(DISTINCT user_id)` })
       .from(codingSessions)

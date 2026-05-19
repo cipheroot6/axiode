@@ -5,6 +5,7 @@ import { workspaces } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { handleApiError } from "@/lib/safe-action"
 import { AuthError, AppError } from "@/lib/errors"
+import { redis } from "@/lib/upstash/redis"
 
 function verifySignature(rawBody: string, signature: string): boolean {
   const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET
@@ -49,6 +50,22 @@ export async function POST(req: NextRequest) {
     const workspaceId = customData?.workspaceId
     const plan = customData?.plan
     const attributes = event.data?.attributes
+
+    // 1. Idempotency check using Upstash Redis memory cache (TTL: 24h)
+    const eventId = event.meta?.event_id || event.data?.id || event.meta?.webhook_id
+    if (eventId) {
+      const idempotencyKey = `lemonsqueezy:event:${eventId}`
+      try {
+        const isProcessed = await redis.get<string>(idempotencyKey)
+        if (isProcessed) {
+          console.log(`Bypassing duplicate Lemon Squeezy webhook event: ${eventId}`)
+          return NextResponse.json({ received: true })
+        }
+        await redis.set(idempotencyKey, "processed", { ex: 86400 })
+      } catch (redisError) {
+        console.error("Failed executing webhook idempotency check:", redisError)
+      }
+    }
 
     if (!workspaceId) {
       return NextResponse.json({ received: true })

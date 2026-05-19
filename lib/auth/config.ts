@@ -6,8 +6,11 @@ import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
 import { users, accounts, sessions, verificationTokens, githubConnections, workspaceMembers } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import bcrypt from "bcryptjs"
+import { encrypt } from "./token-encryption"
+import { redis } from "@/lib/upstash/redis"
+import { cookies } from "next/headers"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: EncryptedDrizzleAdapter(db, {
@@ -74,12 +77,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       
       const userId = (token.id as string) || (token.sub as string)
       
-      // Fetch role on sign-in; persists in JWT for subsequent requests
-      if (userId && token.role === undefined) {
-        const membership = await db.query.workspaceMembers.findFirst({
-          where: eq(workspaceMembers.userId, userId),
-        })
-        token.role = membership?.role ?? null
+      if (userId) {
+        const cookieStore = await cookies()
+        const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
+        
+        const cacheKey = activeWorkspaceId
+          ? `devpulse:user:${userId}:workspace:${activeWorkspaceId}:role`
+          : `devpulse:user:${userId}:active-role`
+        
+        let role: string | null = null
+        try {
+          role = await redis.get<string>(cacheKey)
+        } catch (err) {
+          console.error("Failed to read role from Redis:", err)
+        }
+
+        if (role === null) {
+          let membership;
+          if (activeWorkspaceId) {
+            membership = await db.query.workspaceMembers.findFirst({
+              where: and(
+                eq(workspaceMembers.userId, userId),
+                eq(workspaceMembers.workspaceId, activeWorkspaceId)
+              ),
+            })
+          }
+          if (!membership) {
+            membership = await db.query.workspaceMembers.findFirst({
+              where: eq(workspaceMembers.userId, userId),
+            })
+          }
+          role = membership?.role ?? null
+          try {
+            await redis.set(cacheKey, role, { ex: 3600 })
+          } catch (err) {
+            console.error("Failed to write role to Redis:", err)
+          }
+        }
+        token.role = role
       }
       return token
     },
@@ -95,18 +130,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async signIn({ user, account }) {
       if (account?.provider === "github" && account.access_token && user.id) {
+        const encryptedToken = await encrypt(account.access_token)
         await db
           .insert(githubConnections)
           .values({
             userId: user.id,
             githubUserId: account.providerAccountId,
             username: user.name ?? "",
-            accessToken: account.access_token,
+            accessToken: encryptedToken,
           })
           .onConflictDoUpdate({
             target: githubConnections.userId,
             set: {
-              accessToken: account.access_token,
+              accessToken: encryptedToken,
               disconnected: false,
             },
           })

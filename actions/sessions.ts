@@ -59,10 +59,19 @@ export const getSessions = safeAction(async (workspaceId: string) => {
   const guard = await requireWorkspaceRole(workspaceId)
   if (!guard.success) throw new ForbiddenError(guard.error)
 
+  const { userId, role } = guard.data
+
+  const whereClause = (role === "primary_owner" || role === "co_owner")
+    ? eq(codingSessions.workspaceId, workspaceId)
+    : and(
+        eq(codingSessions.workspaceId, workspaceId),
+        eq(codingSessions.userId, userId)
+      )
+
   const sessions = await db
     .select()
     .from(codingSessions)
-    .where(eq(codingSessions.workspaceId, workspaceId))
+    .where(whereClause)
     .orderBy(desc(codingSessions.startedAt))
 
   return sessions

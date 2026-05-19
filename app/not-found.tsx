@@ -23,10 +23,10 @@ export default function NotFound() {
             404 Error
           </p>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-            Lost in the Code?
+            Page Not Found
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-sm mx-auto">
-            The page you are looking for doesn&apos;t exist or was moved to another directory. Let&apos;s get you back on track.
+            We couldn&apos;t find the page you&apos;re looking for. The link might be broken, or the page may have been moved.
           </p>
         </div>
 

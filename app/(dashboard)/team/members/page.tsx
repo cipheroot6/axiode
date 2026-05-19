@@ -5,6 +5,7 @@ import { workspaceMembers, workspaceInvites, workspaces } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { Badge } from "@/components/ui/badge"
+import { requireWorkspaceRole, invalidateWorkspaceMemberCache } from "@/lib/auth/guards"
 import {
   Table,
   TableBody,
@@ -22,22 +23,26 @@ async function handleInvite(formData: FormData) {
   const session = await getSession()
   if (!session?.user?.id) return
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, session.user.id),
-  })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return
+  const workspaceId = formData.get("workspaceId") as string
+  if (!workspaceId) return
+
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return
 
   const email = (formData.get("email") as string)?.trim().toLowerCase()
   const role = formData.get("role") as "co_owner" | "developer"
   if (!email || !role) return
 
   const workspace = await db.query.workspaces.findFirst({
-    where: eq(workspaces.id, membership.workspaceId),
+    where: eq(workspaces.id, workspaceId),
   })
   if (!workspace) return
 
   const existing = await db.query.workspaceInvites.findFirst({
-    where: eq(workspaceInvites.email, email),
+    where: and(
+      eq(workspaceInvites.workspaceId, workspaceId),
+      eq(workspaceInvites.email, email)
+    ),
   })
   if (existing) return
 
@@ -45,7 +50,7 @@ async function handleInvite(formData: FormData) {
   const { addDays } = await import("date-fns")
 
   await db.insert(workspaceInvites).values({
-    workspaceId: membership.workspaceId,
+    workspaceId,
     email,
     token: randomBytes(16).toString("hex"),
     role,
@@ -60,23 +65,24 @@ async function handleRemove(formData: FormData) {
   const session = await getSession()
   if (!session?.user?.id) return
 
+  const workspaceId = formData.get("workspaceId") as string
   const targetUserId = formData.get("userId") as string
-  if (!targetUserId) return
+  if (!workspaceId || !targetUserId) return
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, session.user.id),
-  })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return
   if (targetUserId === session.user.id) return
 
   await db
     .delete(workspaceMembers)
     .where(
       and(
-        eq(workspaceMembers.workspaceId, membership.workspaceId),
+        eq(workspaceMembers.workspaceId, workspaceId),
         eq(workspaceMembers.userId, targetUserId)
       )
     )
+
+  await invalidateWorkspaceMemberCache(workspaceId, targetUserId)
 
   revalidatePath("/team/members")
   revalidatePath("/team")
@@ -93,6 +99,10 @@ export default async function TeamMembersPage() {
     where: eq(workspaceMembers.userId, userId),
   })
   if (!membership) redirect("/onboarding")
+
+  if (membership.role !== "primary_owner" && membership.role !== "co_owner") {
+    redirect("/team")
+  }
 
   const [members, pendingInvites] = await Promise.all([
     db.query.workspaceMembers.findMany({
@@ -120,13 +130,14 @@ export default async function TeamMembersPage() {
         </p>
       </div>
 
-      {isOwner && <InviteMemberForm handleInvite={handleInvite} />}
+      {isOwner && <InviteMemberForm handleInvite={handleInvite} workspaceId={membership.workspaceId} />}
 
       <TeamMembers
         members={formattedMembers}
         currentUserId={userId}
         isOwner={isOwner}
         handleRemove={handleRemove}
+        workspaceId={membership.workspaceId}
       />
 
       {pendingInvites.length > 0 && (

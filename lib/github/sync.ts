@@ -3,6 +3,9 @@ import { githubConnections, githubEvents, workspaceMembers } from "@/lib/db/sche
 import { createGitHubClient } from "./client"
 import { redis } from "@/lib/upstash/redis"
 import { eq } from "drizzle-orm"
+import { qstash } from "@/lib/upstash/qstash"
+import { APP_URL } from "@/lib/constants"
+import { decrypt } from "@/lib/auth/token-encryption"
 
 type GitHubError = {
   status?: number
@@ -46,6 +49,11 @@ async function withBackoff<T>(
   throw new Error("Max retries exceeded")
 }
 
+/**
+ * Dispatcher (Stage 1):
+ * Fetches user connections, lists active repositories, and schedules QStash sync tasks
+ * for each repository separately.
+ */
 export async function syncUserGitHub(userId: string) {
   const connection = await db.query.githubConnections.findFirst({
     where: eq(githubConnections.userId, userId),
@@ -60,7 +68,8 @@ export async function syncUserGitHub(userId: string) {
     return
   }
 
-  const octokit = createGitHubClient(connection.accessToken)
+  const decryptedToken = await decrypt(connection.accessToken)
+  const octokit = createGitHubClient(decryptedToken)
 
   try {
     const since = connection.lastSyncedAt?.toISOString() ??
@@ -71,61 +80,29 @@ export async function syncUserGitHub(userId: string) {
       octokit.repos.listForAuthenticatedUser({
         sort: "pushed",
         direction: "desc",
-        per_page: 10, // 10 repos max per sync — not 30. Reduces calls by 3x
+        per_page: 10, // 10 repos max per sync
       })
     )
 
-    const membership = await db.query.workspaceMembers.findFirst({
-      where: eq(workspaceMembers.userId, userId),
-    })
-    if (!membership) return
-
-    const events: typeof githubEvents.$inferInsert[] = []
-
+    // Schedule a parallel worker task for each repository
     for (const repo of repos) {
-      // Skip repos not pushed to since last sync — avoids wasted API calls
       if (connection.lastSyncedAt && repo.pushed_at) {
         const repoPushedAt = new Date(repo.pushed_at)
         if (repoPushedAt < connection.lastSyncedAt) continue
       }
 
-      try {
-        const { data: commits } = await withBackoff(() =>
-          octokit.repos.listCommits({
-            owner: repo.owner.login,
-            repo: repo.name,
-            author: connection.username,
-            since,
-            per_page: 20, // 20 commits max per repo per sync
-          })
-        )
-
-        for (const commit of commits) {
-          events.push({
-            userId,
-            workspaceId: membership.workspaceId,
-            repo: repo.full_name,
-            eventType: "push",
-            language: repo.language ?? null,
-            sha: commit.sha,
-            message: commit.commit.message.slice(0, 200),
-            occurredAt: new Date(commit.commit.author?.date ?? Date.now()),
-          })
-        }
-      } catch (repoError: unknown) {
-        const ghRepoError = repoError as GitHubError
-        // Individual repo may be inaccessible or deleted — skip it, don't crash the whole sync
-        if (ghRepoError?.status !== 404 && ghRepoError?.status !== 403) {
-          console.error(`Error syncing repo ${repo.full_name}:`, repoError)
-        }
-      }
+      await qstash.publishJSON({
+        url: `${APP_URL}/api/worker/github-sync-repo`,
+        body: {
+          userId,
+          owner: repo.owner.login,
+          repoName: repo.name,
+          since,
+        },
+      })
     }
 
-    if (events.length > 0) {
-      // onConflictDoNothing prevents duplicate rows if a sha was already synced
-      await db.insert(githubEvents).values(events).onConflictDoNothing()
-    }
-
+    // Safely update lastSyncedAt once all jobs have been queued
     await db
       .update(githubConnections)
       .set({ lastSyncedAt: new Date() })
@@ -134,7 +111,6 @@ export async function syncUserGitHub(userId: string) {
   } catch (error: unknown) {
     const ghError = error as GitHubError
     if (ghError?.status === 401) {
-      // Token was revoked by the user on GitHub — mark disconnected so cron skips them
       await db
         .update(githubConnections)
         .set({ disconnected: true })
@@ -146,7 +122,6 @@ export async function syncUserGitHub(userId: string) {
       ghError?.status === 429 ||
       (ghError?.status === 403 && ghError?.response?.headers?.["x-ratelimit-remaining"] === "0")
     ) {
-      // Store cooldown in Redis so the next cron run skips this user
       const resetAt = ghError?.response?.headers?.["x-ratelimit-reset"]
       const cooldownUntilMs = resetAt
         ? Number(resetAt) * 1000
@@ -161,5 +136,68 @@ export async function syncUserGitHub(userId: string) {
     }
 
     throw error
+  }
+}
+
+/**
+ * Worker (Stage 2):
+ * Syncs commit history for a single repository to avoid serverless function timeouts.
+ */
+export async function syncSingleGitHubRepo(
+  userId: string,
+  owner: string,
+  repoName: string,
+  since: string
+) {
+  const connection = await db.query.githubConnections.findFirst({
+    where: eq(githubConnections.userId, userId),
+  })
+
+  if (!connection || connection.disconnected) return
+
+  const decryptedToken = await decrypt(connection.accessToken)
+  const octokit = createGitHubClient(decryptedToken)
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: eq(workspaceMembers.userId, userId),
+  })
+  if (!membership) return
+
+  try {
+    const { data: commits } = await withBackoff(() =>
+      octokit.repos.listCommits({
+        owner,
+        repo: repoName,
+        author: connection.username,
+        since,
+        per_page: 20,
+      })
+    )
+
+    const events: typeof githubEvents.$inferInsert[] = []
+
+    for (const commit of commits) {
+      events.push({
+        userId,
+        workspaceId: membership.workspaceId,
+        repo: `${owner}/${repoName}`,
+        eventType: "push",
+        language: null,
+        sha: commit.sha,
+        message: commit.commit.message.slice(0, 200),
+        occurredAt: new Date(commit.commit.author?.date ?? Date.now()),
+      })
+    }
+
+    if (events.length > 0) {
+      await db.insert(githubEvents).values(events).onConflictDoNothing()
+    }
+  } catch (error: unknown) {
+    const ghError = error as GitHubError
+    // Ignore individual repository scope exclusions (like deleted repos or changes in scopes)
+    if (ghError?.status !== 404 && ghError?.status !== 403) {
+      console.error(`Error syncing repo ${owner}/${repoName}:`, error)
+      throw error
+    }
   }
 }
