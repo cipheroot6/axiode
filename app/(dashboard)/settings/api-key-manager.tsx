@@ -14,6 +14,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card"
 import { Copy, Trash2, Plus, X } from "lucide-react"
 import { generateApiKey, revokeApiKey } from "@/actions/api-keys"
+import { toast } from "sonner"
 
 interface ApiKeyItem {
   id: string
@@ -46,17 +47,26 @@ export function ApiKeyManager({
     const name = formData.get("name") as string
     if (!name.trim()) return
     const result = await generateApiKey(name)
-    if (result.rawKey) {
-      setNewKey(result.rawKey)
+    if (result.success && result.data) {
+      setNewKey(result.data.rawKey)
       setKeyName("")
       setShowNameInput(false)
+      toast.success("API key generated successfully.")
+    } else if (!result.success) {
+      toast.error(result.error)
     }
   }
 
   async function handleRevoke(keyId: string) {
-    await revokeApiKey(keyId)
-    setKeys((prev) => prev.filter((k) => k.id !== keyId))
+    const result = await revokeApiKey(keyId)
+    if (result.success) {
+      setKeys((prev) => prev.filter((k) => k.id !== keyId))
+      toast.success("API key revoked.")
+    } else {
+      toast.error(result.error)
+    }
   }
+
 
   async function handleCopy() {
     if (newKey) {

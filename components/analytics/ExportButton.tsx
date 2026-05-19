@@ -46,12 +46,13 @@ export function ExportButton({
     try {
       const result = await getExportData(workspaceId, from.toISOString(), to.toISOString())
 
-      if ("error" in result) {
-        alert(result.error)
+      if (!result.success) {
+        const { toast } = await import("sonner")
+        toast.error(result.error)
         return
       }
 
-      const rows = result as ExportRow[]
+      const rows = result.data as ExportRow[]
       if (format === "csv") exportCSV(rows, from, to)
       else exportPDF(rows, from, to)
       setIsOpen(false)

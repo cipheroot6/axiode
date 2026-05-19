@@ -53,7 +53,7 @@ function SignupForm() {
 
     try {
       const result = await signup(formData);
-      if (result?.error) {
+      if (!result.success) {
         toast.error(result.error);
         setLoading(false);
         return;

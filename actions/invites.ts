@@ -12,28 +12,32 @@ import { addDays } from "date-fns"
 import { APP_URL } from "@/lib/constants"
 import { getMaxDevs } from "@/lib/permissions"
 import { z } from "zod"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError, ConflictError, NotFoundError, ForbiddenError } from "@/lib/errors"
 
-export async function inviteMember(data: { email: string; role: "co_owner" | "developer" }) {
+export const inviteMember = safeAction(async (data: { email: string; role: "co_owner" | "developer" }) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  if (!session?.user?.id) throw new AuthError()
 
   const parsed = inviteSchema.safeParse(data)
-  if (!parsed.success) return { error: "Invalid input" }
+  if (!parsed.success) {
+    const errorMsg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+    throw new ValidationError(errorMsg)
+  }
 
-  // First we need the workspace ID from the user's membership to check limits
   const membershipQuery = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membershipQuery) return { error: "Only workspace owners can invite members" }
+  if (!membershipQuery) throw new ForbiddenError("Only workspace owners can invite members")
   
   const guard = await requireWorkspaceRole(membershipQuery.workspaceId, ["primary_owner", "co_owner"])
-  if (!guard.success) return { error: "Only workspace owners can invite members" }
+  if (!guard.success) throw new ForbiddenError("Only workspace owners can invite members")
 
   const workspaceId = membershipQuery.workspaceId
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),
   })
-  if (!workspace) return { error: "Workspace not found" }
+  if (!workspace) throw new NotFoundError("Workspace not found")
 
   const [{ value: memberCount }] = await db
     .select({ value: count() })
@@ -42,7 +46,7 @@ export async function inviteMember(data: { email: string; role: "co_owner" | "de
 
   const maxDevs = getMaxDevs(workspace.plan)
   if (memberCount >= maxDevs) {
-    return { error: `Workspace is at maximum capacity (${maxDevs} members).` }
+    throw new ConflictError(`Workspace is at maximum capacity (${maxDevs} members).`)
   }
 
   const existingInvite = await db.query.workspaceInvites.findFirst({
@@ -51,7 +55,7 @@ export async function inviteMember(data: { email: string; role: "co_owner" | "de
       eq(workspaceInvites.email, parsed.data.email)
     ),
   })
-  if (existingInvite) return { error: "Invite already sent to this email" }
+  if (existingInvite) throw new ConflictError("Invite already sent to this email")
 
   const token = randomBytes(16).toString("hex")
   await db.insert(workspaceInvites).values({
@@ -64,27 +68,27 @@ export async function inviteMember(data: { email: string; role: "co_owner" | "de
 
   revalidatePath("/team/members")
   return {
-    success: true,
     inviteLink: `${APP_URL}/join/${workspace.slug}?t=${token}`,
   }
-}
+})
 
-export async function acceptInvite(token: string) {
+export const acceptInvite = safeAction(async (token: string) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized", needsAuth: true }
+  if (!session?.user?.id) throw new AuthError("You must be logged in to accept invitations.")
 
   const invite = await db.query.workspaceInvites.findFirst({
     where: eq(workspaceInvites.token, token),
   })
-  if (!invite) return { error: "Invite not found or expired" }
+  if (!invite) throw new NotFoundError("Invite not found or expired")
+  
   if (invite.expiresAt < new Date()) {
     await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
-    return { error: "Invite has expired" }
+    throw new ValidationError("Invite has expired")
   }
 
   const userEmail = session.user.email
   if (!userEmail || invite.email !== userEmail) {
-    return { error: "This invite was sent to a different email address" }
+    throw new ValidationError("This invite was sent to a different email address")
   }
 
   const existingMember = await db.query.workspaceMembers.findFirst({
@@ -93,12 +97,14 @@ export async function acceptInvite(token: string) {
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (existingMember) return { redirect: "/dashboard" }
+  if (existingMember) {
+    return { alreadyMember: true, workspaceId: invite.workspaceId }
+  }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, invite.workspaceId),
   })
-  if (!workspace) return { error: "Workspace not found" }
+  if (!workspace) throw new NotFoundError("Workspace not found")
 
   const [{ value: memberCount }] = await db
     .select({ value: count() })
@@ -107,7 +113,7 @@ export async function acceptInvite(token: string) {
 
   const maxDevs = getMaxDevs(workspace.plan)
   if (memberCount >= maxDevs) {
-    return { error: "Workspace is at maximum capacity." }
+    throw new ConflictError("Workspace is at maximum capacity.")
   }
 
   await db.insert(workspaceMembers).values({
@@ -118,26 +124,25 @@ export async function acceptInvite(token: string) {
   await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
 
   revalidatePath("/dashboard")
-  return { success: true, workspaceId: invite.workspaceId }
-}
+  return { workspaceId: invite.workspaceId }
+})
 
-export async function revokeInvite(inviteId: string) {
+export const revokeInvite = safeAction(async (inviteId: string) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  if (!session?.user?.id) throw new AuthError()
 
   const parsed = z.string().uuid().safeParse(inviteId)
-  if (!parsed.success) return { error: "Invalid invite ID format" }
+  if (!parsed.success) throw new ValidationError("Invalid invite ID format")
 
   const invite = await db.query.workspaceInvites.findFirst({
     where: eq(workspaceInvites.id, inviteId),
   })
-  if (!invite) return { error: "Invite not found" }
+  if (!invite) throw new NotFoundError("Invite not found")
 
   const guard = await requireWorkspaceRole(invite.workspaceId, ["primary_owner", "co_owner"])
-  if (!guard.success) return { error: guard.error }
+  if (!guard.success) throw new ForbiddenError(guard.error)
 
   await db.delete(workspaceInvites).where(eq(workspaceInvites.id, inviteId))
 
   revalidatePath("/team/members")
-  return { success: true }
-}
+})

@@ -83,13 +83,13 @@ export default function OnboardingPage() {
           name: workspaceName,
           slug: workspaceSlug,
         });
-        if ("error" in result) {
-          toast.error(result.error ?? "Failed to create workspace");
+        if (!result.success) {
+          toast.error(result.error);
           return;
         }
         toast.success("Workspace created successfully!");
-        if ("inviteLink" in result) {
-          setInviteLink(result.inviteLink);
+        if (result.data?.inviteLink) {
+          setInviteLink(result.data.inviteLink);
         }
         setStep(2);
       } catch (err: unknown) {

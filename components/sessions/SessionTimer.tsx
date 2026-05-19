@@ -71,8 +71,8 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
         endedAt: stopData.endedAt.toISOString(),
       });
 
-      if ("error" in result) {
-        setError(result.error ?? "An error occurred");
+      if (!result.success) {
+        setError(result.error);
         return;
       }
 

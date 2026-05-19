@@ -6,23 +6,24 @@ import { getSession } from "@/lib/auth/helpers"
 import { createHash, randomBytes } from "crypto"
 import { eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
-
 import { z } from "zod"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError } from "@/lib/errors"
 
 function hashKey(rawKey: string): string {
   return createHash("sha256").update(rawKey).digest("hex")
 }
 
-export async function generateApiKey(name: string) {
+export const generateApiKey = safeAction(async (name: string) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  if (!session?.user?.id) throw new AuthError()
 
   const trimmedName = name?.trim()
   if (!trimmedName || typeof name !== "string") {
-    return { error: "Name is required." }
+    throw new ValidationError("Name is required.")
   }
   if (trimmedName.length > 100) {
-    return { error: "Name must be 100 characters or less." }
+    throw new ValidationError("Name must be 100 characters or less.")
   }
 
   const rawKey = `dp_${randomBytes(32).toString("hex")}`
@@ -35,20 +36,19 @@ export async function generateApiKey(name: string) {
   })
 
   revalidatePath("/settings")
-  return { success: true, rawKey }
-}
+  return { rawKey }
+})
 
-export async function revokeApiKey(keyId: string) {
+export const revokeApiKey = safeAction(async (keyId: string) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  if (!session?.user?.id) throw new AuthError()
 
   const parsed = z.string().uuid().safeParse(keyId)
-  if (!parsed.success) return { error: "Invalid key ID format" }
+  if (!parsed.success) throw new ValidationError("Invalid key ID format")
 
   await db
     .delete(apiKeys)
     .where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, session.user.id)))
 
   revalidatePath("/settings")
-  return { success: true }
-}
+})

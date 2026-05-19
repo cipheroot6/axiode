@@ -9,33 +9,39 @@ import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
-import { APP_URL } from "@/lib/constants"
-import { TRIAL } from "@/lib/constants"
-import { z } from "zod"
+import { APP_URL, TRIAL } from "@/lib/constants"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError, ForbiddenError, ConflictError } from "@/lib/errors"
 
-export async function updateWorkspaceName(workspaceId: string, name: string) {
+export const updateWorkspaceName = safeAction(async (workspaceId: string, name: string) => {
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
-  if (!guard.success) return { error: guard.error }
+  if (!guard.success) throw new ForbiddenError(guard.error)
 
   const trimmed = name.trim()
-  if (!trimmed || trimmed.length > 100) return { error: "Name must be 1-100 characters" }
+  if (!trimmed || trimmed.length > 100) {
+    throw new ValidationError("Name must be 1-100 characters")
+  }
 
   await db.update(workspaces).set({ name: trimmed }).where(eq(workspaces.id, workspaceId))
   revalidatePath("/workspace")
-  return { success: true }
-}
+})
 
-export async function createWorkspace(data: unknown) {
+export const createWorkspace = safeAction(async (data: unknown) => {
   const session = await getSession()
+  if (!session?.user?.id) throw new AuthError()
+
   const parsed = createWorkspaceSchema.safeParse(data)
-  if (!parsed.success) return { error: "Invalid input" }
+  if (!parsed.success) {
+    const errorMsg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+    throw new ValidationError(errorMsg)
+  }
 
   const { name, slug } = parsed.data
 
   const existing = await db.query.workspaces.findFirst({
     where: eq(workspaces.slug, slug),
   })
-  if (existing) return { error: "Slug already taken" }
+  if (existing) throw new ConflictError("Slug already taken")
 
   const inviteToken = randomBytes(16).toString("hex")
 
@@ -49,7 +55,7 @@ export async function createWorkspace(data: unknown) {
     })
     .returning()
 
-  if (!workspace.id || !session?.user?.id) return { error: "Failed to create workspace" }
+  if (!workspace?.id) throw new ValidationError("Failed to create workspace")
 
   await db.insert(workspaceMembers).values({
     workspaceId: workspace.id,
@@ -59,16 +65,17 @@ export async function createWorkspace(data: unknown) {
 
   revalidatePath("/dashboard")
   return {
-    success: true,
     inviteLink: `${APP_URL}/join/${workspace.slug}?t=${workspace.inviteToken}`,
   }
-}
+})
 
-export async function removeMember(workspaceId: string, userId: string) {
+export const removeMember = safeAction(async (workspaceId: string, userId: string) => {
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
-  if (!guard.success) return { error: guard.error }
+  if (!guard.success) throw new ForbiddenError(guard.error)
 
-  if (userId === guard.data.userId) return { error: "Cannot remove yourself" }
+  if (userId === guard.data.userId) {
+    throw new ValidationError("Cannot remove yourself")
+  }
 
   await db
     .delete(workspaceMembers)
@@ -80,5 +87,4 @@ export async function removeMember(workspaceId: string, userId: string) {
     )
 
   revalidatePath("/team/members")
-  return { success: true }
-}
+})

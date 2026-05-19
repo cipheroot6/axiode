@@ -82,7 +82,11 @@ export function LockoutScreen({
             size="lg"
             className="w-full"
             onClick={async () => {
-              await createCheckoutSession(workspaceId, recommendedPlan)
+              const res = await createCheckoutSession(workspaceId, recommendedPlan)
+              if (res && !res.success) {
+                const { toast } = await import("sonner")
+                toast.error(res.error)
+              }
             }}
           >
             Upgrade to {plan.name} — ${plan.price}/month

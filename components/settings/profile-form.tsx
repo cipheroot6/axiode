@@ -30,7 +30,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
 
     try {
       const result = await updateProfile(formData)
-      if (result?.error) {
+      if (!result.success) {
         toast.error(result.error)
         return
       }

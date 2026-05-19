@@ -63,7 +63,11 @@ export function BillingOverview({
         <CardFooter>
           <form
             action={async () => {
-              await openCustomerPortal(workspaceId)
+              const res = await openCustomerPortal(workspaceId)
+              if (res && !res.success) {
+                const { toast } = await import("sonner")
+                toast.error(res.error)
+              }
             }}
           >
             <Button type="submit" variant="outline">
@@ -145,7 +149,11 @@ export function SubscriptionPlans({
                 ) : (
                   <form
                     action={async () => {
-                      await createCheckoutSession(workspaceId, key as Plan)
+                      const res = await createCheckoutSession(workspaceId, key as Plan)
+                      if (res && !res.success) {
+                        const { toast } = await import("sonner")
+                        toast.error(res.error)
+                      }
                     }}
                     className="w-full"
                   >

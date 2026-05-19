@@ -40,17 +40,21 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
     setLoading(true)
     setError("")
     try {
-      const data = await fetchReportData(
+      const result = await fetchReportData(
         workspaceId,
         project || null,
         new Date(from),
         new Date(to),
         null
       )
-      setRows(data as unknown as ReportRow[])
+      if (!result.success) {
+        setError(result.error)
+        return
+      }
+      setRows(result.data as unknown as ReportRow[])
       setStep("preview")
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to fetch report data")
+    } catch {
+      setError("Failed to fetch report data")
     } finally {
       setLoading(false)
     }

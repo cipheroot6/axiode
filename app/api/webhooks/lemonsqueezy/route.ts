@@ -3,6 +3,8 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { db } from "@/lib/db"
 import { workspaces } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
+import { handleApiError } from "@/lib/safe-action"
+import { AuthError, AppError } from "@/lib/errors"
 
 function verifySignature(rawBody: string, signature: string): boolean {
   const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET
@@ -33,60 +35,66 @@ function mapStatus(lsStatus?: string): "active" | "trialing" | "past_due" | "can
 }
 
 export async function POST(req: NextRequest) {
-  const rawBody = await req.text()
-  const signature = req.headers.get("x-signature") ?? ""
+  try {
+    const rawBody = await req.text()
+    const signature = req.headers.get("x-signature") ?? ""
 
-  if (!verifySignature(rawBody, signature)) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 })
-  }
+    if (!verifySignature(rawBody, signature)) {
+      throw new AuthError("Invalid signature")
+    }
 
-  const event = JSON.parse(rawBody)
-  const eventName = event.meta?.event_name
-  const customData = event.meta?.custom_data
-  const workspaceId = customData?.workspaceId
-  const plan = customData?.plan
-  const attributes = event.data?.attributes
+    const event = JSON.parse(rawBody)
+    const eventName = event.meta?.event_name
+    const customData = event.meta?.custom_data
+    const workspaceId = customData?.workspaceId
+    const plan = customData?.plan
+    const attributes = event.data?.attributes
 
-  if (!workspaceId) {
+    if (!workspaceId) {
+      return NextResponse.json({ received: true })
+    }
+
+    switch (eventName) {
+      case "subscription_created": {
+        await db
+          .update(workspaces)
+          .set({
+            plan: plan ?? "basic",
+            lsSubscriptionId: String(event.data?.id),
+            lsCustomerId: String(attributes?.customer_id),
+            subscriptionStatus: mapStatus(attributes?.status),
+            trialEndsAt: null,
+          })
+          .where(eq(workspaces.id, workspaceId))
+        break
+      }
+
+      case "subscription_updated": {
+        await db
+          .update(workspaces)
+          .set({ subscriptionStatus: mapStatus(attributes?.status) })
+          .where(eq(workspaces.id, workspaceId))
+        break
+      }
+
+      case "subscription_cancelled":
+      case "subscription_expired": {
+        await db
+          .update(workspaces)
+          .set({
+            plan: null,
+            lsSubscriptionId: null,
+            subscriptionStatus: "canceled",
+          })
+          .where(eq(workspaces.id, workspaceId))
+        break
+      }
+    }
+
     return NextResponse.json({ received: true })
+  } catch (error) {
+    const res = handleApiError(error)
+    const status = error instanceof AppError ? error.statusCode : 500
+    return NextResponse.json(res, { status })
   }
-
-  switch (eventName) {
-    case "subscription_created": {
-      await db
-        .update(workspaces)
-        .set({
-          plan: plan ?? "basic",
-          lsSubscriptionId: String(event.data?.id),
-          lsCustomerId: String(attributes?.customer_id),
-          subscriptionStatus: mapStatus(attributes?.status),
-          trialEndsAt: null,
-        })
-        .where(eq(workspaces.id, workspaceId))
-      break
-    }
-
-    case "subscription_updated": {
-      await db
-        .update(workspaces)
-        .set({ subscriptionStatus: mapStatus(attributes?.status) })
-        .where(eq(workspaces.id, workspaceId))
-      break
-    }
-
-    case "subscription_cancelled":
-    case "subscription_expired": {
-      await db
-        .update(workspaces)
-        .set({
-          plan: null,
-          lsSubscriptionId: null,
-          subscriptionStatus: "canceled",
-        })
-        .where(eq(workspaces.id, workspaceId))
-      break
-    }
-  }
-
-  return NextResponse.json({ received: true })
 }

@@ -52,7 +52,16 @@ function RoleCell({ member }: { member: TeamMember }) {
   return (
     <form
       ref={formRef}
-      action={updateMemberRole}
+      action={async (formData) => {
+        const res = await updateMemberRole(formData)
+        if (res && !res.success) {
+          const { toast } = await import("sonner")
+          toast.error(res.error)
+        } else {
+          const { toast } = await import("sonner")
+          toast.success("Role updated successfully.")
+        }
+      }}
       onChange={() => formRef.current?.requestSubmit()}
       className="flex items-center"
     >

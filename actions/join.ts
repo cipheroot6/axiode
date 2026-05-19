@@ -5,11 +5,13 @@ import { workspaces, workspaceMembers, workspaceInvites } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError, NotFoundError } from "@/lib/errors"
 
-export async function joinWorkspace(slug: string, token: string) {
+export const joinWorkspace = safeAction(async (slug: string, token: string) => {
   const session = await getSession()
   if (!session?.user?.id) {
-    return { error: "Unauthorized", needsAuth: true }
+    throw new AuthError("You must be logged in to join a workspace.")
   }
 
   const [workspace] = await db
@@ -19,7 +21,7 @@ export async function joinWorkspace(slug: string, token: string) {
     .limit(1)
 
   if (!workspace) {
-    return { error: "Workspace not found" }
+    throw new NotFoundError("Workspace not found")
   }
 
   // Workspace shareable link (workspace.inviteToken)
@@ -32,7 +34,7 @@ export async function joinWorkspace(slug: string, token: string) {
     })
 
     if (existing) {
-      return { redirect: "/dashboard" }
+      return { redirectTo: "/dashboard" }
     }
 
     await db.insert(workspaceMembers).values({
@@ -42,7 +44,7 @@ export async function joinWorkspace(slug: string, token: string) {
     })
 
     revalidatePath("/dashboard")
-    return { redirect: "/dashboard" }
+    return { redirectTo: "/dashboard" }
   }
 
   // Email invitation (workspaceInvites table)
@@ -50,15 +52,15 @@ export async function joinWorkspace(slug: string, token: string) {
     where: eq(workspaceInvites.token, token),
   })
 
-  if (!invite) return { error: "Invalid invite link" }
+  if (!invite) throw new ValidationError("Invalid invite link")
   if (invite.expiresAt < new Date()) {
     await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
-    return { error: "Invite has expired" }
+    throw new ValidationError("Invite has expired")
   }
 
   const userEmail = session.user.email
   if (!userEmail || invite.email !== userEmail) {
-    return { error: "This invite was sent to a different email address" }
+    throw new ValidationError("This invite was sent to a different email address")
   }
 
   const existing = await db.query.workspaceMembers.findFirst({
@@ -68,7 +70,7 @@ export async function joinWorkspace(slug: string, token: string) {
     ),
   })
 
-  if (existing) return { redirect: "/dashboard" }
+  if (existing) return { redirectTo: "/dashboard" }
 
   await db.insert(workspaceMembers).values({
     workspaceId: invite.workspaceId,
@@ -78,10 +80,10 @@ export async function joinWorkspace(slug: string, token: string) {
   await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
 
   revalidatePath("/dashboard")
-  return { redirect: "/dashboard" }
-}
+  return { redirectTo: "/dashboard" }
+})
 
-export async function getWorkspaceBySlug(slug: string, token: string) {
+export const getWorkspaceBySlug = safeAction(async (slug: string, token: string) => {
   const [workspace] = await db
     .select({
       id: workspaces.id,
@@ -105,4 +107,4 @@ export async function getWorkspaceBySlug(slug: string, token: string) {
   if (!invite || invite.workspaceId !== workspace.id) return null
 
   return workspace
-}
+})

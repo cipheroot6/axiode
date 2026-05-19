@@ -4,18 +4,20 @@ import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
+import { safeAction } from "@/lib/safe-action"
+import { ValidationError, ConflictError } from "@/lib/errors"
 
-export async function signup(formData: FormData) {
+export const signup = safeAction(async (formData: FormData) => {
   const email = (formData.get("email") as string)?.trim().toLowerCase()
   const password = formData.get("password") as string
   const name = (formData.get("name") as string)?.trim() || email?.split("@")[0] || "User"
 
   if (!email || !password) {
-    return { error: "Email and password are required." }
+    throw new ValidationError("Email and password are required.")
   }
 
   if (password.length < 8) {
-    return { error: "Password must be at least 8 characters." }
+    throw new ValidationError("Password must be at least 8 characters.")
   }
 
   // Check if user already exists
@@ -26,7 +28,7 @@ export async function signup(formData: FormData) {
     .limit(1)
 
   if (existing) {
-    return { error: "An account with this email already exists." }
+    throw new ConflictError("An account with this email already exists.")
   }
 
   // Hash password and create user
@@ -37,6 +39,4 @@ export async function signup(formData: FormData) {
     email,
     password: hashedPassword,
   })
-
-  return { success: true }
-}
+})

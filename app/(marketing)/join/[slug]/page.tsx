@@ -31,8 +31,8 @@ export default function JoinPage() {
 
   useEffect(() => {
     if (!slug || !token) return
-    getWorkspaceBySlug(slug, token).then((w) => {
-      if (w) setWorkspace(w)
+    getWorkspaceBySlug(slug, token).then((res) => {
+      if (res.success && res.data) setWorkspace(res.data)
       else setFetchError(true)
     })
   }, [slug, token])
@@ -41,10 +41,10 @@ export default function JoinPage() {
     if (status === "authenticated" && workspace && !joiningRef.current && !done) {
       joiningRef.current = true
       joinWorkspace(workspace.slug, token).then((res) => {
-        if (res.redirect) {
+        if (res.success && res.data?.redirectTo) {
           setDone(true)
-          router.push(res.redirect)
-        } else if (res.needsAuth) {
+          router.push(res.data.redirectTo)
+        } else if (!res.success && res.code === "UNAUTHORIZED") {
           signIn(undefined, { callbackUrl: window.location.href })
         } else {
           setFetchError(true)

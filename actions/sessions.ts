@@ -1,21 +1,25 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { codingSessions, workspaceMembers } from "@/lib/db/schema"
+import { codingSessions } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createSessionSchema } from "@/lib/validations/session"
 import { eq, and, desc } from "drizzle-orm"
 import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
-
 import { z } from "zod"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError, ForbiddenError, NotFoundError } from "@/lib/errors"
 
-export async function createCodingSession(data: unknown) {
+export const createCodingSession = safeAction(async (data: unknown) => {
   const parsed = createSessionSchema.safeParse(data)
-  if (!parsed.success) return { error: "Invalid input" }
+  if (!parsed.success) {
+    const errorMsg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+    throw new ValidationError(errorMsg)
+  }
 
   const guard = await requireWorkspaceRole(parsed.data.workspaceId)
-  if (!guard.success) return { error: guard.error }
+  if (!guard.success) throw new ForbiddenError(guard.error)
   
   const userId = guard.data.userId
 
@@ -30,31 +34,30 @@ export async function createCodingSession(data: unknown) {
 
   revalidatePath("/sessions")
   revalidatePath("/dashboard")
-  return { success: true, data: newSession }
-}
+  return newSession
+})
 
-export async function deleteSession(sessionId: string) {
+export const deleteSession = safeAction(async (sessionId: string) => {
   const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  if (!session?.user?.id) throw new AuthError()
 
   const parsed = z.string().uuid().safeParse(sessionId)
-  if (!parsed.success) return { error: "Invalid session ID format" }
+  if (!parsed.success) throw new ValidationError("Invalid session ID format")
 
   const [deleted] = await db
     .delete(codingSessions)
     .where(and(eq(codingSessions.id, sessionId), eq(codingSessions.userId, session.user.id)))
     .returning()
 
-  if (!deleted) return { error: "Session not found" }
+  if (!deleted) throw new NotFoundError("Session not found")
 
   revalidatePath("/sessions")
   revalidatePath("/dashboard")
-  return { success: true }
-}
+})
 
-export async function getSessions(workspaceId: string) {
+export const getSessions = safeAction(async (workspaceId: string) => {
   const guard = await requireWorkspaceRole(workspaceId)
-  if (!guard.success) return { error: guard.error }
+  if (!guard.success) throw new ForbiddenError(guard.error)
 
   const sessions = await db
     .select()
@@ -62,5 +65,5 @@ export async function getSessions(workspaceId: string) {
     .where(eq(codingSessions.workspaceId, workspaceId))
     .orderBy(desc(codingSessions.startedAt))
 
-  return { success: true, data: sessions }
-}
+  return sessions
+})

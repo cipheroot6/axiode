@@ -5,21 +5,23 @@ import { users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { getSession } from "@/lib/auth/helpers"
 import { revalidatePath } from "next/cache"
+import { safeAction } from "@/lib/safe-action"
+import { AuthError, ValidationError } from "@/lib/errors"
 
-export async function updateProfile(formData: FormData) {
+export const updateProfile = safeAction(async (formData: FormData) => {
   const session = await getSession()
   if (!session?.user?.id) {
-    return { error: "Not authenticated." }
+    throw new AuthError("Not authenticated.")
   }
 
   const name = (formData.get("name") as string)?.trim()
 
   if (!name) {
-    return { error: "Name is required." }
+    throw new ValidationError("Name is required.")
   }
 
   if (name.length > 100) {
-    return { error: "Name must be 100 characters or less." }
+    throw new ValidationError("Name must be 100 characters or less.")
   }
 
   await db
@@ -28,5 +30,4 @@ export async function updateProfile(formData: FormData) {
     .where(eq(users.id, session.user.id))
 
   revalidatePath("/settings")
-  return { success: true }
-}
+})

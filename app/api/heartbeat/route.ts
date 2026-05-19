@@ -4,6 +4,8 @@ import { codingSessions, workspaceMembers } from "@/lib/db/schema"
 import { validateApiKey } from "@/lib/auth/api-keys"
 import { eq, and, desc } from "drizzle-orm"
 import { z } from "zod"
+import { handleApiError } from "@/lib/safe-action"
+import { AuthError, ValidationError, NotFoundError, AppError } from "@/lib/errors"
 
 const heartbeatSchema = z.object({
   language: z.string().max(50).optional(),
@@ -16,85 +18,92 @@ const heartbeatSchema = z.object({
 const SESSION_GAP_SECONDS = 120
 
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get("authorization")
-  if (!authHeader?.startsWith("Bearer ")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const rawKey = authHeader.slice(7)
-  const apiKey = await validateApiKey(rawKey)
-  if (!apiKey) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  let body: unknown
   try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
-  }
+    const authHeader = req.headers.get("authorization")
+    if (!authHeader?.startsWith("Bearer ")) {
+      throw new AuthError("Missing or invalid authorization scheme.")
+    }
 
-  const parsed = heartbeatSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 })
-  }
+    const rawKey = authHeader.slice(7)
+    const apiKey = await validateApiKey(rawKey)
+    if (!apiKey) {
+      throw new AuthError("Invalid API key.")
+    }
 
-  const { language, file, project, time } = parsed.data
-  const occurredAt = new Date(time * 1000)
-  const inferredProject = project ?? inferProjectFromPath(file)
+    let body: unknown
+    try {
+      body = await req.json()
+    } catch {
+      throw new ValidationError("Invalid JSON payload.")
+    }
 
-  const [membership] = await db
-    .select({ workspaceId: workspaceMembers.workspaceId })
-    .from(workspaceMembers)
-    .where(eq(workspaceMembers.userId, apiKey.userId))
-    .limit(1)
+    const parsed = heartbeatSchema.safeParse(body)
+    if (!parsed.success) {
+      const errorMsg = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+      throw new ValidationError(errorMsg)
+    }
 
-  if (!membership) {
-    return NextResponse.json({ error: "No workspace found" }, { status: 400 })
-  }
+    const { language, file, project, time } = parsed.data
+    const occurredAt = new Date(time * 1000)
+    const inferredProject = project ?? inferProjectFromPath(file)
 
-  const [recentSession] = await db
-    .select()
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, apiKey.userId),
-        eq(codingSessions.source, "ide")
+    const [membership] = await db
+      .select({ workspaceId: workspaceMembers.workspaceId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.userId, apiKey.userId))
+      .limit(1)
+
+    if (!membership) {
+      throw new NotFoundError("No active workspace found for this user.")
+    }
+
+    const [recentSession] = await db
+      .select()
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, apiKey.userId),
+          eq(codingSessions.source, "ide")
+        )
       )
-    )
-    .orderBy(desc(codingSessions.endedAt))
-    .limit(1)
+      .orderBy(desc(codingSessions.endedAt))
+      .limit(1)
 
-  if (
-    !recentSession ||
-    (occurredAt.getTime() - recentSession.endedAt.getTime()) / 1000 >
-      SESSION_GAP_SECONDS
-  ) {
-    await db.insert(codingSessions).values({
-      userId: apiKey.userId,
-      workspaceId: membership.workspaceId,
-      language: language ?? null,
-      project: inferredProject ?? null,
-      source: "ide",
-      durationSeconds: 0,
-      startedAt: occurredAt,
-      endedAt: occurredAt,
-    })
-  } else {
-    const durationSeconds = Math.floor(
-      (occurredAt.getTime() - recentSession.startedAt.getTime()) / 1000
-    )
-    await db
-      .update(codingSessions)
-      .set({
+    if (
+      !recentSession ||
+      (occurredAt.getTime() - recentSession.endedAt.getTime()) / 1000 >
+        SESSION_GAP_SECONDS
+    ) {
+      await db.insert(codingSessions).values({
+        userId: apiKey.userId,
+        workspaceId: membership.workspaceId,
+        language: language ?? null,
+        project: inferredProject ?? null,
+        source: "ide",
+        durationSeconds: 0,
+        startedAt: occurredAt,
         endedAt: occurredAt,
-        durationSeconds,
-        language: language ?? recentSession.language,
       })
-      .where(eq(codingSessions.id, recentSession.id))
-  }
+    } else {
+      const durationSeconds = Math.floor(
+        (occurredAt.getTime() - recentSession.startedAt.getTime()) / 1000
+      )
+      await db
+        .update(codingSessions)
+        .set({
+          endedAt: occurredAt,
+          durationSeconds,
+          language: language ?? recentSession.language,
+        })
+        .where(eq(codingSessions.id, recentSession.id))
+    }
 
-  return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true })
+  } catch (error) {
+    const res = handleApiError(error)
+    const status = error instanceof AppError ? error.statusCode : 500
+    return NextResponse.json(res, { status })
+  }
 }
 
 function inferProjectFromPath(filePath?: string): string | undefined {

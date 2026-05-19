@@ -24,7 +24,7 @@ export function WorkspaceNameForm({
     setLoading(true)
     try {
       const result = await updateWorkspaceName(workspaceId, trimmed)
-      if (result?.error) {
+      if (!result.success) {
         toast.error(result.error)
       } else {
         toast.success("Workspace name updated.")
