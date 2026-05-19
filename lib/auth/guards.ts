@@ -3,7 +3,7 @@ import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
 import { eq, and, inArray } from "drizzle-orm"
 import { z } from "zod"
-import { Role } from "@/types"
+import type { Role } from "@/types"
 
 export type GuardResult<T> = { success: true; data: T } | { success: false; error: string }
 
