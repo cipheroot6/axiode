@@ -2,7 +2,7 @@ import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers, workspaces } from "@/lib/db/schema"
-import { eq, and } from "drizzle-orm"
+import { eq, and, inArray } from "drizzle-orm"
 import { PLANS } from "@/lib/constants"
 import { formatDate } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -16,7 +16,7 @@ export default async function WorkspacePage() {
   const membership = await db.query.workspaceMembers.findFirst({
     where: and(
       eq(workspaceMembers.userId, session.user.id),
-      eq(workspaceMembers.role, "owner")
+      inArray(workspaceMembers.role, ["primary_owner", "co_owner"])
     ),
   })
   if (!membership) redirect("/dashboard")

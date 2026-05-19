@@ -21,6 +21,7 @@ export default async function BillingPage() {
     where: eq(workspaceMembers.userId, userId),
   })
   if (!membership) redirect("/onboarding")
+  if (membership.role !== "primary_owner") redirect("/dashboard")
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, membership.workspaceId),

@@ -25,10 +25,10 @@ async function handleInvite(formData: FormData) {
   const membership = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membership || membership.role !== "owner") return
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return
 
   const email = (formData.get("email") as string)?.trim().toLowerCase()
-  const role = formData.get("role") as "member" | "viewer"
+  const role = formData.get("role") as "co_owner" | "developer"
   if (!email || !role) return
 
   const workspace = await db.query.workspaces.findFirst({
@@ -66,7 +66,7 @@ async function handleRemove(formData: FormData) {
   const membership = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membership || membership.role !== "owner") return
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return
   if (targetUserId === session.user.id) return
 
   await db
@@ -104,7 +104,7 @@ export default async function TeamMembersPage() {
     }),
   ])
 
-  const isOwner = membership.role === "owner"
+  const isOwner = membership.role === "primary_owner" || membership.role === "co_owner"
 
   const formattedMembers = members.map((m) => ({
     ...m,

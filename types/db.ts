@@ -29,7 +29,7 @@ export type WorkspaceMember = {
   id: string;
   workspaceId: string;
   userId: string;
-  role: "owner" | "member" | "viewer";
+  role: "primary_owner" | "co_owner" | "developer";
   createdAt: Date;
 };
 
@@ -38,7 +38,7 @@ export type WorkspaceInvite = {
   workspaceId: string;
   email: string;
   token: string;
-  role: "member" | "viewer";
+  role: "co_owner" | "developer";
   expiresAt: Date;
   createdAt: Date;
 };

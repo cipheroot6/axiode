@@ -42,7 +42,7 @@ export const TRIAL = {
 } as const
 
 export const ROLES = {
-  owner: "owner",
-  member: "member",
-  viewer: "viewer",
+  primary_owner: "primary_owner",
+  co_owner: "co_owner",
+  developer: "developer",
 } as const

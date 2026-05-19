@@ -34,7 +34,7 @@ export default async function TeamPage() {
     with: { user: true },
   })
 
-  const owners = members.filter((m) => m.role === "owner")
+  const owners = members.filter((m) => m.role === "primary_owner")
   const memberCount = members.length
   const currentUserMember = members.find((m) => m.userId === userId)
 
@@ -69,7 +69,7 @@ export default async function TeamPage() {
             <CardTitle>Your Role</CardTitle>
           </CardHeader>
           <CardContent>
-            <Badge variant={currentUserMember?.role === "owner" ? "default" : "secondary"}>
+            <Badge variant={currentUserMember?.role === "primary_owner" || currentUserMember?.role === "co_owner" ? "default" : "secondary"}>
               {currentUserMember?.role ?? "Unknown"}
             </Badge>
           </CardContent>
@@ -94,7 +94,7 @@ export default async function TeamPage() {
                 {member.user?.email}
               </p>
             </div>
-            <Badge variant={member.role === "owner" ? "default" : "secondary"}>
+            <Badge variant={member.role === "primary_owner" || member.role === "co_owner" ? "default" : "secondary"}>
               {member.role}
             </Badge>
           </div>

@@ -9,7 +9,7 @@ export const createWorkspaceSchema = z.object({
 
 export const inviteMemberSchema = z.object({
   email: z.string().email(),
-  role: z.enum(["member", "viewer"]),
+  role: z.enum(["co_owner", "developer"]),
 })
 
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>

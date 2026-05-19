@@ -48,7 +48,7 @@ export default async function SettingsPage() {
         />
       </section>
 
-      {membership.role === "owner" && workspace && (
+      {(membership.role === "primary_owner" || membership.role === "co_owner") && workspace && (
         <Card>
           <CardHeader>
             <CardTitle>Workspace</CardTitle>

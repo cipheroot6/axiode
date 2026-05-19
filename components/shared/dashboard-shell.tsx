@@ -1,19 +1,20 @@
 "use client"
 
 import { AppSidebar } from "./app-sidebar"
+import type { Role } from "@/types"
 
 export function DashboardShell({
   children,
   user,
-  isOwner = false,
+  role = "developer",
 }: {
   children: React.ReactNode
   user: { name?: string | null; email?: string | null; image?: string | null }
-  isOwner?: boolean
+  role?: Role
 }) {
   return (
     <div className="flex flex-col lg:flex-row min-h-screen">
-      <AppSidebar user={user} isOwner={isOwner} />
+      <AppSidebar user={user} role={role} />
       <main className="flex flex-1 flex-col lg:ml-64">
         {children}
       </main>

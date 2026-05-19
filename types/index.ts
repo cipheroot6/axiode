@@ -1,5 +1,5 @@
 export type Plan = "basic" | "growth" | "scale" | "ultra"
-export type Role = "owner" | "member" | "viewer"
+export type Role = "primary_owner" | "co_owner" | "developer"
 export type SessionSource = "manual" | "github" | "ide"
 export type EventType = "push" | "pull_request" | "review"
 export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled"

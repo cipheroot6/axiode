@@ -22,7 +22,7 @@ export async function fetchReportData(
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") throw new Error("Unauthorized")
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) throw new Error("Unauthorized")
 
   return getReportData(workspaceId, project, from, to, userIds)
 }

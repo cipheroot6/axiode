@@ -106,7 +106,7 @@ export default function JoinPage() {
             </Button>
             <p className="text-xs text-muted-foreground">
               Don&apos;t have an account?{" "}
-              <button onClick={() => router.push(`/signup`)} className="text-primary hover:underline font-medium">
+              <button onClick={() => router.push(`/signup?callbackUrl=${encodeURIComponent(window.location.href)}`)} className="text-primary hover:underline font-medium">
                 Sign up
               </button>
             </p>

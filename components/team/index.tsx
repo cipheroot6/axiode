@@ -101,7 +101,7 @@ export function TeamMembers({
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant={member.role === "owner" ? "default" : "secondary"}
+                      variant={member.role === "primary_owner" || member.role === "co_owner" ? "default" : "secondary"}
                     >
                       {member.role}
                     </Badge>
@@ -111,7 +111,7 @@ export function TeamMembers({
                   </TableCell>
                   {isOwner && (
                     <TableCell className="text-right">
-                      {member.role !== "owner" && member.userId !== currentUserId && (
+                      {member.role !== "primary_owner" && member.role !== "co_owner" && member.userId !== currentUserId && (
                         <form action={handleRemove}>
                           <input type="hidden" name="userId" value={member.userId} />
                           <Button
@@ -173,13 +173,13 @@ export function InviteMemberForm({ handleInvite }: InviteMemberFormProps) {
             >
               Role
             </Label>
-            <Select name="role" defaultValue="member">
+            <Select name="role" defaultValue="developer">
               <SelectTrigger className="h-9 w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="member">Member</SelectItem>
-                <SelectItem value="viewer">Viewer</SelectItem>
+                <SelectItem value="co_owner">Co-owner</SelectItem>
+                <SelectItem value="developer">Developer</SelectItem>
               </SelectContent>
             </Select>
           </div>

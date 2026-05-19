@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") {
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   }
 

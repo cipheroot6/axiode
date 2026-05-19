@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react"
 import { GithubIcon as Github } from "@/components/shared/github-icon"
+import { ConnectGitHubButton } from "@/components/shared/connect-github-button"
 
 export default async function GitHubPage() {
   const session = await getSession()
@@ -92,11 +93,14 @@ export default async function GitHubPage() {
               )}
             </div>
           ) : (
-            <div className="flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs leading-relaxed text-white/80">
-              <AlertCircle className="size-4 shrink-0 text-muted-foreground mt-0.5" />
-              <p>
-                To track repository-level contributions and automate coding sessions based on git commits, connect your GitHub account via your Account Settings.
-              </p>
+            <div className="space-y-4">
+              <div className="flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-xs leading-relaxed text-white/80">
+                <AlertCircle className="size-4 shrink-0 text-muted-foreground mt-0.5" />
+                <p>
+                  To track repository-level contributions and automate coding sessions based on git commits, connect your GitHub account.
+                </p>
+              </div>
+              <ConnectGitHubButton />
             </div>
           )}
         </CardContent>

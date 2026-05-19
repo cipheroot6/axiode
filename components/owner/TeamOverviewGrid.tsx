@@ -1,12 +1,23 @@
+"use client"
+
+import { useRef } from "react"
 import Link from "next/link"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { formatDuration } from "@/lib/utils"
+import { updateMemberRole } from "@/actions/team"
 
 type TeamMember = {
   userId: string
-  role: "owner" | "member" | "viewer"
+  role: "primary_owner" | "co_owner" | "developer"
   name: string | null
   image: string | null
   email: string | null
@@ -27,67 +38,107 @@ function getInitials(name: string | null): string {
     .slice(0, 2)
 }
 
-function DevCard({ member, maxSeconds }: { member: TeamMember; maxSeconds: number }) {
-  const progressPct = maxSeconds > 0 ? Math.round((member.totalSeconds / maxSeconds) * 100) : 0
+function RoleCell({ member }: { member: TeamMember }) {
+  const formRef = useRef<HTMLFormElement>(null)
+
+  if (member.role === "primary_owner") {
+    return (
+      <Badge variant="default" className="text-[10px] h-5">
+        primary owner
+      </Badge>
+    )
+  }
 
   return (
-    <Link
-      href={`/team/${member.userId}`}
-      className="block rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 transition-all hover:border-white/[0.12] hover:bg-white/[0.04]"
+    <form
+      ref={formRef}
+      action={updateMemberRole}
+      onChange={() => formRef.current?.requestSubmit()}
+      className="flex items-center"
     >
-      <div className="flex items-start gap-4">
-        <Avatar className="size-10">
-          {member.image && <AvatarImage src={member.image} alt={member.name ?? ""} />}
-          <AvatarFallback>{getInitials(member.name)}</AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="font-medium truncate">{member.name ?? "Unnamed"}</p>
-            <Badge variant={member.role === "owner" ? "default" : "secondary"} className="text-[10px] h-5">
-              {member.role}
-            </Badge>
-            <div
-              className={`size-2 rounded-full shrink-0 ${member.isActive ? "bg-emerald-500" : "bg-muted-foreground/30"}`}
-              title={member.isActive ? "Active today" : "Inactive"}
-            />
-          </div>
-          <p className="text-sm text-muted-foreground truncate mt-0.5">{member.email}</p>
-        </div>
-      </div>
-
-      <div className="mt-4 space-y-3">
-        <div>
-          <div className="flex justify-between text-sm mb-1">
-            <span className="text-muted-foreground">Hours this week</span>
-            <span className="font-medium">{formatDuration(member.totalSeconds)}</span>
-          </div>
-          <Progress value={progressPct} className="h-2" />
-        </div>
-
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {member.topLanguage && (
-            <span className="rounded-md bg-white/[0.05] px-2 py-1 font-medium">{member.topLanguage}</span>
-          )}
-          <span>{member.sessionCount} sessions</span>
-        </div>
-      </div>
-    </Link>
+      <input type="hidden" name="userId" value={member.userId} />
+      <select
+        name="role"
+        defaultValue={member.role}
+        className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+      >
+        <option value="co_owner">co-owner</option>
+        <option value="developer">developer</option>
+      </select>
+    </form>
   )
 }
 
-export function TeamOverviewGrid({ members }: { members: TeamMember[] }) {
-  const maxSeconds = Math.max(...members.map((m) => m.totalSeconds), 1)
-
+export function TeamOverviewGrid({
+  members,
+}: {
+  members: TeamMember[]
+}) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {members.map((member) => (
-        <DevCard key={member.userId} member={member} maxSeconds={maxSeconds} />
-      ))}
-      {members.length === 0 && (
-        <p className="text-sm text-muted-foreground col-span-full py-8 text-center">
-          No team members found.
-        </p>
-      )}
+    <div className="rounded-xl border border-white/[0.06] overflow-hidden">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Member</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead className="text-right">Hours</TableHead>
+            <TableHead>Top Language</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {members.map((member) => (
+            <TableRow key={member.userId}>
+              <TableCell>
+                <Link
+                  href={`/team/${member.userId}`}
+                  className="flex items-center gap-3"
+                >
+                  <Avatar className="size-8">
+                    {member.image && (
+                      <AvatarImage src={member.image} alt={member.name ?? ""} />
+                    )}
+                    <AvatarFallback className="text-xs">
+                      {getInitials(member.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium truncate max-w-[160px]">
+                    {member.name ?? "Unnamed"}
+                  </span>
+                </Link>
+              </TableCell>
+              <TableCell className="text-muted-foreground">
+                {member.email ?? "—"}
+              </TableCell>
+              <TableCell>
+                <RoleCell member={member} />
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">
+                {formatDuration(member.totalSeconds)}
+              </TableCell>
+              <TableCell>
+                {member.topLanguage ? (
+                  <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-xs font-medium">
+                    {member.topLanguage}
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">—</span>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+          {members.length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={5}
+                className="text-center text-muted-foreground py-8"
+              >
+                No team members found.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
     </div>
   )
 }

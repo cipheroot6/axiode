@@ -22,7 +22,7 @@ export async function updateWorkspaceName(workspaceId: string, name: string) {
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") return { error: "Unauthorized" }
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
 
   const trimmed = name.trim()
   if (!trimmed || trimmed.length > 100) return { error: "Name must be 1-100 characters" }
@@ -61,7 +61,7 @@ export async function createWorkspace(data: unknown) {
   await db.insert(workspaceMembers).values({
     workspaceId: workspace.id,
     userId: session.user.id,
-    role: "owner",
+    role: "primary_owner",
   })
 
   revalidatePath("/dashboard")
@@ -87,8 +87,8 @@ export async function removeMember(workspaceId: string, userId: string) {
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") return { error: "Unauthorized" }
-  if (userId === session.user.id) return { error: "Cannot remove yourself as owner" }
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
+  if (userId === session.user.id) return { error: "Cannot remove yourself" }
 
   await db
     .delete(workspaceMembers)

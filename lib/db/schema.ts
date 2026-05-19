@@ -13,7 +13,7 @@ import { relations } from "drizzle-orm"
 
 // ── Enums ───────────────────────────────────────────────────────────────────
 export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "ultra"])
-export const roleEnum = pgEnum("role", ["owner", "member", "viewer"])
+export const roleEnum = pgEnum("role", ["primary_owner", "co_owner", "developer"])
 export const sourceEnum = pgEnum("source", ["manual", "github", "ide"])
 export const eventTypeEnum = pgEnum("event_type", [
   "push",
@@ -108,7 +108,7 @@ export const workspaceMembers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    role: roleEnum("role").default("member").notNull(),
+    role: roleEnum("role").default("developer").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -126,7 +126,7 @@ export const workspaceInvites = pgTable("workspace_invites", {
     .references(() => workspaces.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
   token: text("token").notNull().unique(),
-  role: roleEnum("role").default("member").notNull(),
+  role: roleEnum("role").default("developer").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })

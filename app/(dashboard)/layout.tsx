@@ -7,6 +7,7 @@ import { isTrialExpired } from "@/lib/permissions"
 import { getTrialInsights } from "@/lib/db/queries/analytics"
 import { LockoutScreen } from "@/components/trial/LockoutScreen"
 import { DashboardShell } from "@/components/shared"
+import type { Role } from "@/types"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -39,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         email: session.user.email,
         image: session.user.image,
       }}
-      isOwner={membership.role === "owner"}
+      role={membership.role as Role}
     >
       {children}
     </DashboardShell>

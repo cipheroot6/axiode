@@ -2,7 +2,7 @@ import { getSession } from "@/lib/auth/helpers"
 import { redirect, notFound } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
-import { eq, and } from "drizzle-orm"
+import { eq, and, inArray } from "drizzle-orm"
 import { getDevProfile } from "@/lib/db/queries/owner"
 import { formatDuration } from "@/lib/utils"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -38,7 +38,7 @@ export default async function DevDrilldownPage({
   const membership = await db.query.workspaceMembers.findFirst({
     where: and(
       eq(workspaceMembers.userId, session.user.id),
-      eq(workspaceMembers.role, "owner")
+      inArray(workspaceMembers.role, ["primary_owner", "co_owner"])
     ),
   })
   if (!membership) redirect("/dashboard")
@@ -63,7 +63,7 @@ export default async function DevDrilldownPage({
           <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
             <span>{member.email}</span>
             <span aria-hidden="true">·</span>
-            <Badge variant={member.role === "owner" ? "default" : "secondary"}>
+              <Badge variant={member.role === "primary_owner" || member.role === "co_owner" ? "default" : "secondary"}>
               {member.role}
             </Badge>
             <span aria-hidden="true">·</span>

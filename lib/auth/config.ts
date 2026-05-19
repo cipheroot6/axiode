@@ -5,7 +5,7 @@ import Credentials from "next-auth/providers/credentials"
 import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
-import { users, accounts, sessions, verificationTokens, githubConnections } from "@/lib/db/schema"
+import { users, accounts, sessions, verificationTokens, githubConnections, workspaceMembers } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 
@@ -99,11 +99,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id
       }
+      // Fetch role on sign-in; persists in JWT for subsequent requests
+      if (token.id && !token.role) {
+        const membership = await db.query.workspaceMembers.findFirst({
+          where: eq(workspaceMembers.userId, token.id as string),
+        })
+        token.role = membership?.role ?? null
+      }
       return token
     },
     async session({ session, token }) {
       if (token?.id) {
         session.user.id = token.id as string
+      }
+      if (token?.role) {
+        session.user.role = token.role as string
       }
       return session
     },

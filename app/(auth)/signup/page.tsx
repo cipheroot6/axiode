@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Mail,
   ShieldCheck,
@@ -31,6 +31,8 @@ import { toast } from "sonner";
 export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "/onboarding";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,7 +64,7 @@ export default function SignupPage() {
         return;
       }
 
-      router.push("/onboarding");
+      router.push(callbackUrl);
     } catch (error) {
       console.error("Signup failed:", error);
       toast.error("Something went wrong. Please try again.");
@@ -106,7 +108,7 @@ export default function SignupPage() {
           <div className="grid grid-cols-2 gap-4">
             <Button
               variant="outline"
-              onClick={() => signIn("github", { callbackUrl: "/onboarding" })}
+              onClick={() => signIn("github", { callbackUrl })}
               className="h-12 text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white transition-all duration-300 group relative overflow-hidden"
             >
               <Github className="mr-2 h-5 w-5 transition-transform group-hover:scale-110" />
@@ -116,7 +118,7 @@ export default function SignupPage() {
 
             <Button
               variant="outline"
-              onClick={() => signIn("google", { callbackUrl: "/onboarding" })}
+              onClick={() => signIn("google", { callbackUrl })}
               className="h-12 text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white transition-all duration-300 group relative overflow-hidden"
             >
               <Google className="mr-2 h-5 w-5 transition-transform group-hover:scale-110" />

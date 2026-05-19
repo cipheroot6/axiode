@@ -7,20 +7,20 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import type { Role } from "@/types"
 import {
   LayoutDashboard,
   BarChart3,
   Clock,
   GitBranch,
-  FileText,
-  Users,
   Settings,
-  CreditCard,
   Menu,
   LogOut,
+  Users,
   FolderOpen,
   TrendingUp,
   Activity,
+  FileText,
   Building2,
 } from "lucide-react"
 import { signOut } from "next-auth/react"
@@ -36,10 +36,7 @@ const navItems: NavItem[] = [
   { label: "Analytics", href: "/analytics", icon: BarChart3 },
   { label: "Sessions", href: "/sessions", icon: Clock },
   { label: "GitHub", href: "/github", icon: GitBranch },
-  { label: "Reports", href: "/reports", icon: FileText },
-  { label: "Team", href: "/team", icon: Users },
   { label: "Settings", href: "/settings", icon: Settings },
-  { label: "Billing", href: "/billing", icon: CreditCard },
 ]
 
 const ownerNavItems: NavItem[] = [
@@ -48,12 +45,27 @@ const ownerNavItems: NavItem[] = [
   { label: "Billing Insights", href: "/insights", icon: TrendingUp },
   { label: "Activity Feed", href: "/team/feed", icon: Activity },
   { label: "Report Builder", href: "/reports/builder", icon: FileText },
-  { label: "Settings", href: "/settings", icon: Settings },
   { label: "Workspace", href: "/workspace", icon: Building2 },
+  { label: "Settings", href: "/settings", icon: Settings },
 ]
 
-function SidebarNav({ currentPath, onItemClick, isOwner }: { currentPath: string; onItemClick?: () => void; isOwner?: boolean }) {
-  const items = isOwner ? ownerNavItems : navItems
+const coOwnerNavItems: NavItem[] = [
+  { label: "Team Overview", href: "/team/overview", icon: Users },
+  { label: "Projects", href: "/projects", icon: FolderOpen },
+  { label: "Activity Feed", href: "/team/feed", icon: Activity },
+  { label: "Report Builder", href: "/reports/builder", icon: FileText },
+  { label: "Workspace", href: "/workspace", icon: Building2 },
+  { label: "Settings", href: "/settings", icon: Settings },
+]
+
+function getNavItems(role: Role): NavItem[] {
+  if (role === "primary_owner") return ownerNavItems
+  if (role === "co_owner") return coOwnerNavItems
+  return navItems
+}
+
+function SidebarNav({ currentPath, onItemClick, role }: { currentPath: string; onItemClick?: () => void; role?: Role }) {
+  const items = getNavItems(role ?? "developer")
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
       {items.map((item) => {
@@ -136,10 +148,10 @@ function SidebarLogo() {
 
 export function AppSidebar({
   user,
-  isOwner = false,
+  role = "developer",
 }: {
   user: { name?: string | null; email?: string | null; image?: string | null }
-  isOwner?: boolean
+  role?: Role
 }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -162,7 +174,7 @@ export function AppSidebar({
             </SheetDescription>
             <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
               <SidebarLogo />
-              <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} isOwner={isOwner} />
+              <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} role={role} />
               <SidebarUser user={user} />
             </div>
           </SheetContent>
@@ -173,7 +185,7 @@ export function AppSidebar({
       {/* Desktop: fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
         <SidebarLogo />
-        <SidebarNav currentPath={pathname} isOwner={isOwner} />
+        <SidebarNav currentPath={pathname} role={role} />
         <SidebarUser user={user} />
       </aside>
     </>

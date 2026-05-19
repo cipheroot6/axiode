@@ -20,11 +20,11 @@ export function canInviteMembers(plan: Plan): boolean {
 }
 
 export function canManageMembers(role: Role): boolean {
-  return role === "owner"
+  return role === "primary_owner" || role === "co_owner"
 }
 
 export function canViewTeamAnalytics(role: Role): boolean {
-  return role === "owner" || role === "member"
+  return role === "primary_owner" || role === "co_owner"
 }
 
 export function getHistoryDays(plan: Plan | null): number {

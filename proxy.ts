@@ -16,6 +16,10 @@ export const proxy = auth(async (req) => {
     (pathname === "/" || pathname.startsWith("/pricing")) &&
     !pathname.startsWith("/join");
 
+  // Member-only dev pages: owners should be redirected away
+  const devPageRoutes = ["/dashboard", "/analytics", "/sessions", "/github"];
+  const isDevPageRoute = devPageRoutes.some((route) => pathname === route);
+
   const dashboardRoutes = [
     "/dashboard",
     "/settings",
@@ -32,9 +36,13 @@ export const proxy = auth(async (req) => {
 
   // Check if this request would result in a redirect BEFORE applying rate limiting
   // This prevents redirect loops from exhausting the rate limit quota
+  const userRole = req.auth?.user?.role;
+  const isAdmin = userRole === "primary_owner" || userRole === "co_owner";
+
   const willRedirect =
     (isDashboardRoute && !req.auth) ||
-    ((isAuthPageRoute || isMarketingRoute) && req.auth);
+    ((isAuthPageRoute || isMarketingRoute) && req.auth) ||
+    (isDevPageRoute && isAdmin);
 
   // Only apply rate limiting to requests that won't redirect or are API routes
   if (!willRedirect || isAuthApiRoute) {
@@ -66,13 +74,21 @@ export const proxy = auth(async (req) => {
 
   let response: NextResponse;
 
-  // Redirect unauthenticated users trying to access dashboard routes to /login
-  if (isDashboardRoute && !req.auth) {
-    response = NextResponse.redirect(new URL("/login", req.url));
+  // Redirect authenticated users away from auth pages and landing page
+  if ((isAuthPageRoute || pathname === "/") && req.auth) {
+    const callbackUrl = req.nextUrl.searchParams.get("callbackUrl");
+    response = NextResponse.redirect(
+      new URL(callbackUrl || "/dashboard", req.url),
+    );
   }
-  // Don't redirect authenticated users away from auth pages - allow them to stay there
-  // (they might want to manage account, log out, etc.) This prevents redirect loops
-  else {
+  // Redirect owners and co-owners away from member-only dev pages
+  else if (isDevPageRoute && isAdmin) {
+    response = NextResponse.redirect(new URL("/team/overview", req.url));
+  }
+  // Redirect unauthenticated users trying to access dashboard routes to /login
+  else if (isDashboardRoute && !req.auth) {
+    response = NextResponse.redirect(new URL("/login", req.url));
+  } else {
     response = NextResponse.next();
   }
 

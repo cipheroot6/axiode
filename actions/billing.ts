@@ -24,8 +24,8 @@ export async function createCheckoutSession(workspaceId: string, planKey: Plan) 
       eq(workspaceMembers.userId, user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") {
-    return { error: "Only workspace owners can manage billing" }
+  if (!membership || membership.role !== "primary_owner") {
+    return { error: "Only the workspace owner can manage billing" }
   }
 
   const workspace = await db.query.workspaces.findFirst({

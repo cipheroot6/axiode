@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,8 @@ import { toast } from "sonner";
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,7 +47,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(callbackUrl);
     } catch (error) {
       console.error("Login failed:", error);
       toast.error("An unexpected error occurred.");
@@ -89,7 +91,7 @@ export default function LoginPage() {
           <div className="grid grid-cols-2 gap-4">
             <Button
               variant="outline"
-              onClick={() => signIn("github", { callbackUrl: "/dashboard" })}
+              onClick={() => signIn("github", { callbackUrl })}
               className="h-12 text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white transition-all duration-300 group relative overflow-hidden"
             >
               <Github className="mr-2 h-5 w-5 transition-transform group-hover:scale-110" />
@@ -99,7 +101,7 @@ export default function LoginPage() {
 
             <Button
               variant="outline"
-              onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
+              onClick={() => signIn("google", { callbackUrl })}
               className="h-12 text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white transition-all duration-300 group relative overflow-hidden"
             >
               <Google className="mr-2 h-5 w-5 transition-transform group-hover:scale-110" />

@@ -12,7 +12,7 @@ import { APP_URL } from "@/lib/constants"
 import { getMaxDevs } from "@/lib/permissions"
 import { z } from "zod"
 
-export async function inviteMember(data: { email: string; role: "member" | "viewer" }) {
+export async function inviteMember(data: { email: string; role: "co_owner" | "developer" }) {
   const session = await getSession()
   if (!session?.user?.id) return { error: "Unauthorized" }
 
@@ -22,7 +22,7 @@ export async function inviteMember(data: { email: string; role: "member" | "view
   const membership = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membership || membership.role !== "owner") return { error: "Only workspace owners can invite members" }
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Only workspace owners can invite members" }
 
   const workspaceId = membership.workspaceId
   const workspace = await db.query.workspaces.findFirst({
@@ -134,7 +134,7 @@ export async function revokeInvite(inviteId: string) {
       eq(workspaceMembers.userId, session.user.id)
     ),
   })
-  if (!membership || membership.role !== "owner") return { error: "Unauthorized" }
+  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
 
   await db.delete(workspaceInvites).where(eq(workspaceInvites.id, inviteId))
 
