@@ -3,9 +3,10 @@
 import { getSession } from "@/lib/auth/helpers"
 import { getSessionsForExport } from "@/lib/db/queries/analytics"
 import { db } from "@/lib/db"
-import { workspaces, workspaceMembers } from "@/lib/db/schema"
+import { workspaces } from "@/lib/db/schema"
 import { canExportData } from "@/lib/permissions"
-import { eq, and } from "drizzle-orm"
+import { eq } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { formatDuration } from "@/lib/utils"
 
 export async function getExportData(
@@ -15,17 +16,10 @@ export async function getExportData(
 ) {
   const from = new Date(fromStr)
   const to = new Date(toStr)
-  const session = await getSession()
-  const userId = session?.user?.id
-  if (!userId) return { error: "Not authenticated" }
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, userId)
-    ),
-  })
-  if (!membership) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(workspaceId)
+  if (!guard.success) return { error: guard.error }
+  
+  const userId = guard.data.userId
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),

@@ -5,6 +5,7 @@ import { workspaceInvites, workspaceMembers, workspaces } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { inviteSchema } from "@/lib/validations/invite"
 import { eq, and, count } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
@@ -19,12 +20,16 @@ export async function inviteMember(data: { email: string; role: "co_owner" | "de
   const parsed = inviteSchema.safeParse(data)
   if (!parsed.success) return { error: "Invalid input" }
 
-  const membership = await db.query.workspaceMembers.findFirst({
+  // First we need the workspace ID from the user's membership to check limits
+  const membershipQuery = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Only workspace owners can invite members" }
+  if (!membershipQuery) return { error: "Only workspace owners can invite members" }
+  
+  const guard = await requireWorkspaceRole(membershipQuery.workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return { error: "Only workspace owners can invite members" }
 
-  const workspaceId = membership.workspaceId
+  const workspaceId = membershipQuery.workspaceId
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),
   })
@@ -128,13 +133,8 @@ export async function revokeInvite(inviteId: string) {
   })
   if (!invite) return { error: "Invite not found" }
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, invite.workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(invite.workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return { error: guard.error }
 
   await db.delete(workspaceInvites).where(eq(workspaceInvites.id, inviteId))
 

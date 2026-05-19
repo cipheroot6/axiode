@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { eq, and } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 
 export async function updateMemberRole(formData: FormData) {
@@ -15,12 +16,17 @@ export async function updateMemberRole(formData: FormData) {
   if (!targetUserId || !newRole) return
   if (newRole !== "co_owner" && newRole !== "developer") return
 
-  const membership = await db.query.workspaceMembers.findFirst({
+  const membershipQuery = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, session.user.id),
   })
-  if (!membership) return
-  if (membership.role !== "primary_owner" && membership.role !== "co_owner") return
-  if (targetUserId === session.user.id) return
+  if (!membershipQuery) return
+  
+  const guard = await requireWorkspaceRole(membershipQuery.workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return
+  
+  const membership = guard.data
+
+  if (targetUserId === membership.userId) return
 
   if (membership.role === "co_owner") {
     const targetMembership = await db.query.workspaceMembers.findFirst({

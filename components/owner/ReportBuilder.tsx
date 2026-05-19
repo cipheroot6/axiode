@@ -27,10 +27,10 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
   const [step, setStep] = useState<Step>("configure")
   const [title, setTitle] = useState("Client Work Summary")
   const [project, setProject] = useState("")
-  const [from, setFrom] = useState(
+  const [from, setFrom] = useState(() =>
     new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
   )
-  const [to, setTo] = useState(new Date().toISOString().split("T")[0])
+  const [to, setTo] = useState(() => new Date().toISOString().split("T")[0])
   const [hourlyRate, setHourlyRate] = useState(100)
   const [rows, setRows] = useState<ReportRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -107,7 +107,7 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
       alternateRowStyles: { fillColor: [250, 250, 250] },
     })
 
-    const pageCount = (doc as any).internal.getNumberOfPages()
+    const pageCount = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages()
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i)
       doc.setFontSize(8)

@@ -5,28 +5,19 @@ import { LS_PLANS } from "@/lib/lemonsqueezy/plans"
 import { db } from "@/lib/db"
 import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
-import { eq, and } from "drizzle-orm"
+import { eq } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { redirect } from "next/navigation"
 import type { Plan } from "@/types"
 import { z } from "zod"
 
 export async function createCheckoutSession(workspaceId: string, planKey: Plan) {
-  const session = await getSession()
-  const user = session?.user
-  if (!user?.id) return { error: "Not authenticated" }
-
-  const parsedUuid = z.string().uuid().safeParse(workspaceId)
-  if (!parsedUuid.success) return { error: "Invalid workspace ID format" }
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, user.id)
-    ),
-  })
-  if (!membership || membership.role !== "primary_owner") {
-    return { error: "Only the workspace owner can manage billing" }
-  }
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner"])
+  if (!guard.success) return { error: guard.error }
+  
+  const userId = guard.data.userId
+  const user = (await getSession())?.user
+  if (!user) return { error: "Not authenticated" }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),
@@ -69,22 +60,8 @@ export async function createCheckoutSession(workspaceId: string, planKey: Plan) 
 }
 
 export async function openCustomerPortal(workspaceId: string) {
-  const session = await getSession()
-  const user = session?.user
-  if (!user?.id) return { error: "Not authenticated" }
-
-  const parsedUuid = z.string().uuid().safeParse(workspaceId)
-  if (!parsedUuid.success) return { error: "Invalid workspace ID format" }
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, user.id)
-    ),
-  })
-  if (!membership) {
-    return { error: "Not authorized to access this workspace billing" }
-  }
+  const guard = await requireWorkspaceRole(workspaceId)
+  if (!guard.success) return { error: guard.error }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, workspaceId),

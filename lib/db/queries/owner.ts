@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { codingSessions, workspaceMembers, users, githubEvents } from "@/lib/db/schema"
+import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
 import { eq, and, gte, sql, desc, lt } from "drizzle-orm"
 import { subDays, subMinutes } from "date-fns"
 

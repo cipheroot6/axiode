@@ -26,11 +26,6 @@ export default async function WorkspacePage() {
   })
   if (!workspace) redirect("/onboarding")
 
-  const memberCount = await db
-    .select({ count:workspaceMembers.id })
-    .from(workspaceMembers)
-    .where(eq(workspaceMembers.workspaceId, membership.workspaceId))
-
   const currentPlan = workspace.plan as keyof typeof PLANS | null
 
   return (

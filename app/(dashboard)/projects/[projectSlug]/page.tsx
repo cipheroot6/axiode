@@ -5,7 +5,7 @@ import { workspaceMembers } from "@/lib/db/schema"
 import { eq, and, inArray } from "drizzle-orm"
 import { getProjectDetail } from "@/lib/db/queries/owner"
 import { formatDuration } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ActivityLineChart } from "@/components/charts"
 import Link from "next/link"

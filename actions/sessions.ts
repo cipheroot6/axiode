@@ -5,31 +5,25 @@ import { codingSessions, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createSessionSchema } from "@/lib/validations/session"
 import { eq, and, desc } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 
 import { z } from "zod"
 
 export async function createCodingSession(data: unknown) {
-  const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
-
   const parsed = createSessionSchema.safeParse(data)
   if (!parsed.success) return { error: "Invalid input" }
 
-  // Verify user is a member of the workspace where session is created
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, parsed.data.workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-  if (!membership) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(parsed.data.workspaceId)
+  if (!guard.success) return { error: guard.error }
+  
+  const userId = guard.data.userId
 
   const [newSession] = await db
     .insert(codingSessions)
     .values({
       ...parsed.data,
-      userId: session.user.id,
+      userId,
       source: "manual",
     })
     .returning()
@@ -59,20 +53,8 @@ export async function deleteSession(sessionId: string) {
 }
 
 export async function getSessions(workspaceId: string) {
-  const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
-
-  const parsed = z.string().uuid().safeParse(workspaceId)
-  if (!parsed.success) return { error: "Invalid workspace ID format" }
-
-  // Verify user is a member of the queried workspace
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-  if (!membership) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(workspaceId)
+  if (!guard.success) return { error: guard.error }
 
   const sessions = await db
     .select()

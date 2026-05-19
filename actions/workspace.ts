@@ -5,6 +5,7 @@ import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createWorkspaceSchema } from "@/lib/validations/workspace"
 import { eq, and } from "drizzle-orm"
+import { requireWorkspaceRole } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 import { addDays } from "date-fns"
@@ -13,16 +14,8 @@ import { TRIAL } from "@/lib/constants"
 import { z } from "zod"
 
 export async function updateWorkspaceName(workspaceId: string, name: string) {
-  const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return { error: guard.error }
 
   const trimmed = name.trim()
   if (!trimmed || trimmed.length > 100) return { error: "Name must be 1-100 characters" }
@@ -66,29 +59,16 @@ export async function createWorkspace(data: unknown) {
 
   revalidatePath("/dashboard")
   return {
-    ...workspace,
+    success: true,
     inviteLink: `${APP_URL}/join/${workspace.slug}?t=${workspace.inviteToken}`,
   }
 }
 
 export async function removeMember(workspaceId: string, userId: string) {
-  const session = await getSession()
-  if (!session?.user?.id) return { error: "Unauthorized" }
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) return { error: guard.error }
 
-  const parsedWorkspace = z.string().uuid().safeParse(workspaceId)
-  const parsedUser = z.string().uuid().safeParse(userId)
-  if (!parsedWorkspace.success || !parsedUser.success) {
-    return { error: "Invalid ID format" }
-  }
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-  if (!membership || (membership.role !== "primary_owner" && membership.role !== "co_owner")) return { error: "Unauthorized" }
-  if (userId === session.user.id) return { error: "Cannot remove yourself" }
+  if (userId === guard.data.userId) return { error: "Cannot remove yourself" }
 
   await db
     .delete(workspaceMembers)
