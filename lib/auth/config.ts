@@ -99,21 +99,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id
       }
+      
+      const userId = (token.id as string) || (token.sub as string)
+      
       // Fetch role on sign-in; persists in JWT for subsequent requests
-      if (token.id && !token.role) {
+      if (userId && token.role === undefined) {
         const membership = await db.query.workspaceMembers.findFirst({
-          where: eq(workspaceMembers.userId, token.id as string),
+          where: eq(workspaceMembers.userId, userId),
         })
         token.role = membership?.role ?? null
       }
       return token
     },
     async session({ session, token }) {
-      if (token?.id) {
-        session.user.id = token.id as string
+      const userId = (token?.id as string) || (token?.sub as string)
+      if (userId) {
+        session.user.id = userId
       }
-      if (token?.role) {
-        session.user.role = token.role as string
+      if (token?.role !== undefined) {
+        session.user.role = token.role as string | null
       }
       return session
     },
