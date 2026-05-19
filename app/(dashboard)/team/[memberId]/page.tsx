@@ -1,0 +1,209 @@
+import { getSession } from "@/lib/auth/helpers"
+import { redirect, notFound } from "next/navigation"
+import { db } from "@/lib/db"
+import { workspaceMembers } from "@/lib/db/schema"
+import { eq, and } from "drizzle-orm"
+import { getDevProfile } from "@/lib/db/queries/owner"
+import { formatDuration } from "@/lib/utils"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ActivityHeatmap, LanguagePieChart, ProjectBarChart } from "@/components/charts"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+
+function getInitials(name: string | null): string {
+  if (!name) return "?"
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2)
+}
+
+export default async function DevDrilldownPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ memberId: string }>
+  searchParams: Promise<{ days?: string }>
+}) {
+  const { memberId } = await params
+  const sp = await searchParams
+  const days = Math.min(Math.max(parseInt(sp.days ?? "30", 10) || 30, 7), 90)
+
+  const session = await getSession()
+  if (!session?.user?.id) redirect("/login")
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.userId, session.user.id),
+      eq(workspaceMembers.role, "owner")
+    ),
+  })
+  if (!membership) redirect("/dashboard")
+
+  const profile = await getDevProfile(membership.workspaceId, memberId, days)
+  if (!profile) notFound()
+
+  const { member, heatmap, languages, projects, recentSessions } = profile
+
+  const totalSeconds = heatmap.reduce((sum, d) => sum + Number(d.totalSeconds), 0)
+  const topLanguage = languages[0]?.language ?? "N/A"
+
+  return (
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="flex items-center gap-4">
+        <Avatar className="size-14">
+          {member.image && <AvatarImage src={member.image} alt={member.name ?? ""} />}
+          <AvatarFallback className="text-lg">{getInitials(member.name)}</AvatarFallback>
+        </Avatar>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl font-bold">{member.name ?? "Unnamed"}</h1>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+            <span>{member.email}</span>
+            <span aria-hidden="true">·</span>
+            <Badge variant={member.role === "owner" ? "default" : "secondary"}>
+              {member.role}
+            </Badge>
+            <span aria-hidden="true">·</span>
+            <span>Joined {new Date(member.joinedAt).toLocaleDateString()}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {[30, 60, 90].map((d) => (
+            <a
+              key={d}
+              href={`/team/${memberId}?days=${d}`}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                days === d
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-white/[0.05] text-muted-foreground hover:bg-white/[0.1]"
+              }`}
+            >
+              {d}d
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Hours
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{formatDuration(totalSeconds)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Sessions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{recentSessions.length}+</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Top Language
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{topLanguage}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Languages
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{languages.length}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Activity Heatmap</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActivityHeatmap data={heatmap} days={52} />
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Languages</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <LanguagePieChart data={languages} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Projects</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProjectBarChart
+              data={projects.map((p) => ({
+                project: p.project,
+                totalSeconds: p.totalSeconds,
+                sessionCount: 0,
+              }))}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Sessions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Project</TableHead>
+                <TableHead>Language</TableHead>
+                <TableHead>Duration</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {recentSessions.map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell className="font-medium">{s.project ?? "Untagged"}</TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{s.language ?? "Unknown"}</Badge>
+                  </TableCell>
+                  <TableCell>{formatDuration(s.durationSeconds)}</TableCell>
+                  <TableCell className="capitalize">{s.source}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {new Date(s.startedAt).toLocaleDateString()}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {recentSessions.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    No sessions found.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

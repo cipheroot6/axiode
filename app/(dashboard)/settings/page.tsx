@@ -1,10 +1,12 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { apiKeys } from "@/lib/db/schema"
+import { apiKeys, workspaceMembers, workspaces } from "@/lib/db/schema"
 import { eq, desc } from "drizzle-orm"
 import { ApiKeyManager } from "./api-key-manager"
 import { ProfileForm } from "@/components/settings/profile-form"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 
 export default async function SettingsPage() {
   const session = await getSession()
@@ -13,14 +15,28 @@ export default async function SettingsPage() {
   const userId = session.user.id
   if (!userId) redirect("/login")
 
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: eq(workspaceMembers.userId, userId),
+  })
+  if (!membership) redirect("/onboarding")
+
   const userApiKeys = await db.query.apiKeys.findMany({
     where: eq(apiKeys.userId, userId),
     orderBy: [desc(apiKeys.createdAt)],
   })
 
+  const workspace = await db.query.workspaces.findFirst({
+    where: eq(workspaces.id, membership.workspaceId),
+  })
+
   return (
-    <div className="p-8 space-y-8">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-3xl mx-auto w-full">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-extrabold tracking-tight text-white">Settings</h1>
+        <p className="text-sm text-muted-foreground/60 font-medium">
+          Manage your account and API keys.
+        </p>
+      </div>
 
       <section>
         <ProfileForm
@@ -31,6 +47,29 @@ export default async function SettingsPage() {
           }}
         />
       </section>
+
+      {membership.role === "owner" && workspace && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Workspace</CardTitle>
+            <CardDescription>Quick overview of your workspace.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Name</span>
+              <span className="text-sm font-medium">{workspace.name}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Plan</span>
+              <Badge variant="default">{workspace.plan ?? "Trial"}</Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Slug</span>
+              <span className="text-sm font-mono text-muted-foreground">{workspace.slug}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <section>
         <ApiKeyManager

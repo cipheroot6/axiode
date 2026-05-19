@@ -18,6 +18,10 @@ import {
   CreditCard,
   Menu,
   LogOut,
+  FolderOpen,
+  TrendingUp,
+  Activity,
+  Building2,
 } from "lucide-react"
 import { signOut } from "next-auth/react"
 
@@ -38,10 +42,21 @@ const navItems: NavItem[] = [
   { label: "Billing", href: "/billing", icon: CreditCard },
 ]
 
-function SidebarNav({ currentPath, onItemClick }: { currentPath: string; onItemClick?: () => void }) {
+const ownerNavItems: NavItem[] = [
+  { label: "Team Overview", href: "/team/overview", icon: Users },
+  { label: "Projects", href: "/projects", icon: FolderOpen },
+  { label: "Billing Insights", href: "/insights", icon: TrendingUp },
+  { label: "Activity Feed", href: "/team/feed", icon: Activity },
+  { label: "Report Builder", href: "/reports/builder", icon: FileText },
+  { label: "Settings", href: "/settings", icon: Settings },
+  { label: "Workspace", href: "/workspace", icon: Building2 },
+]
+
+function SidebarNav({ currentPath, onItemClick, isOwner }: { currentPath: string; onItemClick?: () => void; isOwner?: boolean }) {
+  const items = isOwner ? ownerNavItems : navItems
   return (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
-      {navItems.map((item) => {
+      {items.map((item) => {
         const isActive =
           currentPath === item.href ||
           currentPath.startsWith(item.href + "/")
@@ -121,8 +136,10 @@ function SidebarLogo() {
 
 export function AppSidebar({
   user,
+  isOwner = false,
 }: {
   user: { name?: string | null; email?: string | null; image?: string | null }
+  isOwner?: boolean
 }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -145,7 +162,7 @@ export function AppSidebar({
             </SheetDescription>
             <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
               <SidebarLogo />
-              <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} />
+              <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} isOwner={isOwner} />
               <SidebarUser user={user} />
             </div>
           </SheetContent>
@@ -156,7 +173,7 @@ export function AppSidebar({
       {/* Desktop: fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
         <SidebarLogo />
-        <SidebarNav currentPath={pathname} />
+        <SidebarNav currentPath={pathname} isOwner={isOwner} />
         <SidebarUser user={user} />
       </aside>
     </>

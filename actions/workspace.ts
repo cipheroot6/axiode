@@ -12,6 +12,26 @@ import { APP_URL } from "@/lib/constants"
 import { TRIAL } from "@/lib/constants"
 import { z } from "zod"
 
+export async function updateWorkspaceName(workspaceId: string, name: string) {
+  const session = await getSession()
+  if (!session?.user?.id) return { error: "Unauthorized" }
+
+  const membership = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      eq(workspaceMembers.userId, session.user.id)
+    ),
+  })
+  if (!membership || membership.role !== "owner") return { error: "Unauthorized" }
+
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > 100) return { error: "Name must be 1-100 characters" }
+
+  await db.update(workspaces).set({ name: trimmed }).where(eq(workspaces.id, workspaceId))
+  revalidatePath("/workspace")
+  return { success: true }
+}
+
 export async function createWorkspace(data: unknown) {
   const session = await getSession()
   const parsed = createWorkspaceSchema.safeParse(data)

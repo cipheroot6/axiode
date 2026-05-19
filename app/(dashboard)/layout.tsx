@@ -39,6 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         email: session.user.email,
         image: session.user.image,
       }}
+      isOwner={membership.role === "owner"}
     >
       {children}
     </DashboardShell>

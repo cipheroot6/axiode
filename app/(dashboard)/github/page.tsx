@@ -104,7 +104,10 @@ export default async function GitHubPage() {
         {isConnected && (
           <CardFooter className="-mx-6 -mb-6 flex items-center justify-between border-t border-white/[0.04] bg-[#0c0c0e]/50 p-6 mt-2">
             <span className="text-xs text-muted-foreground font-medium">Sync repository changes manually:</span>
-            <form action={triggerGitHubSync}>
+            <form action={async () => {
+              "use server"
+              await triggerGitHubSync()
+            }}>
               <Button type="submit" className="bg-white text-black hover:bg-white/90 font-semibold transition-colors flex items-center gap-2 text-xs sm:text-sm py-1.5 sm:py-2 px-3 sm:px-4">
                 <RefreshCw className="size-3.5" />
                 Sync Now
