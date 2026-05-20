@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { WorkspaceNameForm } from "@/components/owner/WorkspaceNameForm"
+import { InviteCopyButton } from "@/components/owner/InviteCopyButton"
 
 export default async function WorkspacePage() {
   const session = await getSession()
@@ -114,9 +115,9 @@ export default async function WorkspacePage() {
           <CardDescription>Share this link to invite team members.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm font-mono text-muted-foreground break-all">
-            {`${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/join/${workspace.slug}?t=${workspace.inviteToken}`}
-          </p>
+          <InviteCopyButton
+            inviteUrl={`${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/join/${workspace.slug}?t=${workspace.inviteToken}`}
+          />
         </CardContent>
       </Card>
     </div>

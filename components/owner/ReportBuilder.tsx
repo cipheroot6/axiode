@@ -1,13 +1,30 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { formatDuration } from "@/lib/utils"
-import { fetchReportData } from "@/actions/reports"
+import { fetchReportData, fetchWorkspaceProjects } from "@/actions/reports"
+import {
+  FileText,
+  FolderOpen,
+  Calendar,
+  DollarSign,
+  ArrowRight,
+  Loader2,
+  ArrowLeft,
+  Download,
+} from "lucide-react"
 
 type ReportRow = {
   userId: string
@@ -25,8 +42,9 @@ type Step = "configure" | "preview" | "generating"
 
 export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
   const [step, setStep] = useState<Step>("configure")
-  const [title, setTitle] = useState("Client Work Summary")
+  const [title, setTitle] = useState("Work Summary")
   const [project, setProject] = useState("")
+  const [projectsList, setProjectsList] = useState<string[]>([])
   const [from, setFrom] = useState(() =>
     new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
   )
@@ -35,6 +53,20 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
   const [rows, setRows] = useState<ReportRow[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+
+  useEffect(() => {
+    async function loadProjects() {
+      try {
+        const result = await fetchWorkspaceProjects(workspaceId)
+        if (result.success && result.data) {
+          setProjectsList(result.data)
+        }
+      } catch (err) {
+        console.error("Failed to load projects:", err)
+      }
+    }
+    loadProjects()
+  }, [workspaceId])
 
   const handlePreview = useCallback(async () => {
     setLoading(true)
@@ -63,7 +95,7 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
   const handleGeneratePDF = useCallback(() => {
     setStep("generating")
     const config = {
-      title: title || "Client Work Summary",
+      title: title || "Work Summary",
       project: project || "All Projects",
       from: new Date(from),
       to: new Date(to),
@@ -132,86 +164,113 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
 
   if (step === "configure") {
     return (
-      <div className="space-y-6 max-w-2xl">
-        <Card>
-          <CardHeader>
-            <CardTitle>Configure Report</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label htmlFor="title" className="block text-sm font-medium mb-1">
-                Report Title
+      <div className="space-y-6 max-w-2xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-4">
+          <div className="grid gap-2">
+            <label htmlFor="title" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 text-primary/70" />
+              Report Title
+            </label>
+            <Input
+              id="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Q2 Work Summary — Acme Corp"
+              className="h-11 bg-white/[0.02] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-sm"
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <label htmlFor="project" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
+              <FolderOpen className="h-3.5 w-3.5 text-primary/70" />
+              Project
+            </label>
+            <select
+              id="project"
+              value={project}
+              onChange={(e) => setProject(e.target.value)}
+              className="h-11 rounded-lg border border-white/10 bg-neutral-900 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50 cursor-pointer w-full [&>option]:bg-neutral-900 [&>option]:text-white"
+            >
+              <option value="" className="text-muted-foreground bg-neutral-900">Select project</option>
+              {projectsList.map((p) => (
+                <option key={p} value={p} className="bg-neutral-900 text-white">
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <label htmlFor="from" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-primary/70" />
+                Start Date
               </label>
               <Input
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Q2 Work Summary — Acme Corp"
+                id="from"
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className="h-11 bg-white/[0.02] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-sm [color-scheme:dark]"
               />
             </div>
-
-            <div>
-              <label htmlFor="project" className="block text-sm font-medium mb-1">
-                Project (leave empty for all)
+            <div className="grid gap-2">
+              <label htmlFor="to" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-primary/70" />
+                End Date
               </label>
               <Input
-                id="project"
-                value={project}
-                onChange={(e) => setProject(e.target.value)}
-                placeholder="All projects"
+                id="to"
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className="h-11 bg-white/[0.02] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-sm [color-scheme:dark]"
               />
             </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="from" className="block text-sm font-medium mb-1">
-                  From
-                </label>
-                <Input
-                  id="from"
-                  type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </div>
-              <div>
-                <label htmlFor="to" className="block text-sm font-medium mb-1">
-                  To
-                </label>
-                <Input
-                  id="to"
-                  type="date"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </div>
-            </div>
+          <div className="grid gap-2">
+            <label htmlFor="rate" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
+              <DollarSign className="h-3.5 w-3.5 text-primary/70" />
+              Hourly Rate ($)
+            </label>
+            <Input
+              id="rate"
+              type="number"
+              min={1}
+              value={hourlyRate}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10)
+                if (!isNaN(val) && val > 0) setHourlyRate(val)
+              }}
+              className="h-11 bg-white/[0.02] border-white/10 focus:border-primary/50 focus:ring-primary/20 transition-all duration-300 text-sm"
+            />
+          </div>
+        </div>
 
-            <div>
-              <label htmlFor="rate" className="block text-sm font-medium mb-1">
-                Hourly Rate ($)
-              </label>
-              <Input
-                id="rate"
-                type="number"
-                min={1}
-                value={hourlyRate}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value, 10)
-                  if (!isNaN(val) && val > 0) setHourlyRate(val)
-                }}
-              />
-            </div>
+        {error && (
+          <div className="p-3 rounded-lg border border-red-500/20 bg-red-500/5 text-xs text-red-400 font-medium">
+            {error}
+          </div>
+        )}
 
-            {error && (
-              <p className="text-sm text-red-500">{error}</p>
-            )}
-
-            <Button onClick={handlePreview} disabled={loading} className="w-full">
-              {loading ? "Loading…" : "Preview Report"}
-            </Button>
-          </CardContent>
-        </Card>
+        <Button
+          onClick={handlePreview}
+          disabled={loading}
+          className="w-full h-12 text-base font-bold shadow-[0_0_20px_rgba(var(--primary),0.3)] hover:shadow-[0_0_30px_rgba(var(--primary),0.5)] transition-all duration-500 bg-primary text-primary-foreground group"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Fetching report data...
+            </>
+          ) : (
+            <>
+              Generate Preview
+              <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
+            </>
+          )}
+        </Button>
       </div>
     )
   }
@@ -222,70 +281,99 @@ export function ReportBuilder({ workspaceId }: { workspaceId: string }) {
   const devCount = new Set(rows.map((r) => r.userId)).size
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Preview — {title}</CardTitle>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setStep("configure")}>
-              Back
-            </Button>
-            <Button
-              onClick={handleGeneratePDF}
-              disabled={step === "generating"}
-            >
-              {step === "generating" ? "Generating…" : "Download PDF"}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-4">
-            <div className="rounded-lg bg-white/[0.03] p-4 text-center">
-              <p className="text-2xl font-bold">{totalHours.toFixed(1)}h</p>
-              <p className="text-xs text-muted-foreground">Total Hours</p>
-            </div>
-            <div className="rounded-lg bg-white/[0.03] p-4 text-center">
-              <p className="text-2xl font-bold">${totalCost.toFixed(2)}</p>
-              <p className="text-xs text-muted-foreground">Total Cost</p>
-            </div>
-            <div className="rounded-lg bg-white/[0.03] p-4 text-center">
-              <p className="text-2xl font-bold">{devCount}</p>
-              <p className="text-xs text-muted-foreground">Developers</p>
-            </div>
-          </div>
+    <div className="space-y-6 max-w-4xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.06]">
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold tracking-tight text-white">Preview — {title}</h2>
+          <p className="text-xs text-muted-foreground/60">
+            Verify report metrics and individual developer log summaries.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() => setStep("configure")}
+            className="h-10 text-sm border-white/10 bg-white/[0.03] hover:bg-white/[0.08] flex-1 sm:flex-none flex items-center justify-center gap-1.5"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Configure
+          </Button>
+          <Button
+            onClick={handleGeneratePDF}
+            disabled={step === "generating"}
+            className="h-10 text-sm bg-primary text-primary-foreground font-semibold flex-1 sm:flex-none flex items-center justify-center gap-1.5"
+          >
+            <Download className="h-4 w-4" />
+            {step === "generating" ? "Generating…" : "Download PDF"}
+          </Button>
+        </div>
+      </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.06]">
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Dev</th>
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Project</th>
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Duration</th>
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Language</th>
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Date</th>
-                  <th className="text-left py-2 px-3 font-medium text-muted-foreground">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-white/[0.03]">
-                    <td className="py-2 px-3">{r.devName ?? "Unnamed"}</td>
-                    <td className="py-2 px-3">{r.project}</td>
-                    <td className="py-2 px-3">{formatDuration(r.durationSeconds)}</td>
-                    <td className="py-2 px-3">{r.language}</td>
-                    <td className="py-2 px-3">
-                      {new Date(r.startedAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-2 px-3 text-muted-foreground max-w-[200px] truncate">
-                      {r.notes || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-3 gap-4">
+        <div className="rounded-xl border border-white/[0.05] bg-white/[0.02] p-4 text-center transition-all duration-300 hover:border-white/[0.12] hover:bg-white/[0.04]">
+          <p className="text-2xl font-bold text-white">{totalHours.toFixed(1)}h</p>
+          <p className="text-xs text-muted-foreground/60 mt-0.5">Total Hours</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.05] bg-white/[0.02] p-4 text-center transition-all duration-300 hover:border-white/[0.12] hover:bg-white/[0.04]">
+          <p className="text-2xl font-bold text-primary">${totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          <p className="text-xs text-muted-foreground/60 mt-0.5">Total Cost</p>
+        </div>
+        <div className="rounded-xl border border-white/[0.05] bg-white/[0.02] p-4 text-center transition-all duration-300 hover:border-white/[0.12] hover:bg-white/[0.04]">
+          <p className="text-2xl font-bold text-white">{devCount}</p>
+          <p className="text-xs text-muted-foreground/60 mt-0.5">Developers</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-white/[0.06] overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="font-semibold">Developer</TableHead>
+              <TableHead className="font-semibold">Project</TableHead>
+              <TableHead className="font-semibold">Duration</TableHead>
+              <TableHead className="font-semibold">Language</TableHead>
+              <TableHead className="font-semibold">Date</TableHead>
+              <TableHead className="font-semibold">Notes</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r, i) => (
+              <TableRow key={i}>
+                <TableCell className="font-medium text-white">
+                  {r.devName ?? "Unnamed"}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {r.project}
+                </TableCell>
+                <TableCell className="font-medium tabular-nums text-white">
+                  {formatDuration(r.durationSeconds)}
+                </TableCell>
+                <TableCell>
+                  <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-foreground">
+                    {r.language}
+                  </span>
+                </TableCell>
+                <TableCell className="text-muted-foreground text-xs">
+                  {new Date(r.startedAt).toLocaleDateString()}
+                </TableCell>
+                <TableCell className="text-muted-foreground/80 max-w-[200px] truncate text-xs">
+                  {r.notes || "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="text-center text-muted-foreground py-8"
+                >
+                  No sessions found matching this scope.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   )
 }

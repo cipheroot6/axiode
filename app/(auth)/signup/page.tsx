@@ -83,18 +83,12 @@ function SignupForm() {
   return (
     <div className="w-full max-w-[360px] space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-1000 ease-out">
       <div className="flex flex-col items-center space-y-3 text-center">
-        <div className="relative">
-          <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full animate-pulse" />
-          <div className="relative rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 backdrop-blur-sm shadow-2xl">
-            <Github className="h-8 w-8 text-primary" />
-          </div>
-        </div>
         <div className="space-y-1">
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl whitespace-nowrap">
             Join DevPulse
           </h1>
           <p className="text-base text-muted-foreground max-w-[300px] mx-auto">
-            The modern standard for developer productivity tracking.
+            Stop loosing billable hours
           </p>
         </div>
       </div>
@@ -103,7 +97,7 @@ function SignupForm() {
         {/* Premium Top Border Glow */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
 
-        <CardHeader className="space-y-2 p-8 pb-4">
+        <CardHeader className="space-y-1 px-3 pt-2 pb-0 text-center">
           <CardTitle className="text-2xl font-bold tracking-tight">
             Create your account
           </CardTitle>
@@ -112,8 +106,8 @@ function SignupForm() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="grid gap-6 p-8 pt-4">
-          <div className="grid grid-cols-2 gap-4">
+        <CardContent className="grid gap-4 px-3 pt-2 pb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button
               variant="outline"
               onClick={() => signIn("github", { callbackUrl })}
@@ -218,20 +212,22 @@ function SignupForm() {
             </div>
             <div className="flex items-center text-xs text-muted-foreground/70 space-x-2">
               <Zap className="h-4 w-4 text-primary/60" />
-              <span>Instant synchronization across devices</span>
+              <span>Zero-friction background IDE syncing</span>
             </div>
           </div>
         </CardContent>
 
-        <CardFooter className="flex flex-col space-y-4 p-8 pt-0 bg-white/[0.01] border-t border-white/[0.04]">
-          <div className="text-sm text-muted-foreground pt-4 text-center">
-            Already have an account?{" "}
-            <Link
-              href="/login"
-              className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
-            >
-              Sign in here
-            </Link>
+        <CardFooter className="flex flex-col space-y-4 px-3 py-3 bg-white/[0.01] border-t border-white/[0.04]">
+          <div className="text-sm text-muted-foreground pt-3 text-center">
+            Already have an account?
+            <span className="block mt-1">
+              <Link
+                href="/login"
+                className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
+              >
+                Sign in here
+              </Link>
+            </span>
           </div>
         </CardFooter>
       </Card>

@@ -4,7 +4,7 @@ import { db } from "@/lib/db"
 import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createWorkspaceSchema } from "@/lib/validations/workspace"
-import { eq, and } from "drizzle-orm"
+import { eq, and, ne } from "drizzle-orm"
 import { requireWorkspaceRole, invalidateWorkspaceMemberCache } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
@@ -12,6 +12,18 @@ import { addDays } from "date-fns"
 import { APP_URL, TRIAL } from "@/lib/constants"
 import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError, ForbiddenError, ConflictError } from "@/lib/errors"
+
+function slugify(text: string): string {
+  return text
+    .toString()
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-")           // Replace spaces with -
+    .replace(/[^\w\-]+/g, "")       // Remove all non-word chars
+    .replace(/\-\-+/g, "-")         // Replace multiple - with single -
+    .replace(/^-+/, "")             // Trim - from start
+    .replace(/-+$/, "")             // Trim - from end
+}
 
 export const updateWorkspaceName = safeAction(async (workspaceId: string, name: string) => {
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
@@ -22,7 +34,27 @@ export const updateWorkspaceName = safeAction(async (workspaceId: string, name: 
     throw new ValidationError("Name must be 1-100 characters")
   }
 
-  await db.update(workspaces).set({ name: trimmed }).where(eq(workspaces.id, workspaceId))
+  const slug = slugify(trimmed)
+  if (slug.length < 2 || slug.length > 50) {
+    throw new ValidationError("Workspace name must produce a valid URL slug of 2-50 characters")
+  }
+
+  // Check if this slug is already taken by another workspace
+  const existing = await db.query.workspaces.findFirst({
+    where: and(
+      eq(workspaces.slug, slug),
+      ne(workspaces.id, workspaceId)
+    ),
+  })
+  if (existing) {
+    throw new ConflictError("Workspace slug is already taken.")
+  }
+
+  await db
+    .update(workspaces)
+    .set({ name: trimmed, slug })
+    .where(eq(workspaces.id, workspaceId))
+
   revalidatePath("/workspace")
 })
 
@@ -118,4 +150,5 @@ export const removeMember = safeAction(async (workspaceId: string, userId: strin
   await invalidateWorkspaceMemberCache(workspaceId, userId)
 
   revalidatePath("/team/members")
+  revalidatePath("/team/overview")
 })

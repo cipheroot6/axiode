@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth/config"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { workspaceMembers, workspaces } from "@/lib/db/schema"
+import { workspaceMembers, workspaces, users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { isTrialExpired } from "@/lib/permissions"
 import { getTrialInsights } from "@/lib/db/queries/analytics"
@@ -9,6 +9,7 @@ import { LockoutScreen } from "@/components/trial/LockoutScreen"
 import { DashboardShell } from "@/components/shared"
 import type { Role } from "@/types"
 import { headers } from "next/headers"
+import { VerificationPrompt } from "@/components/settings/VerificationPrompt"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -36,6 +37,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return <LockoutScreen workspaceId={workspace.id} insights={insights} />
   }
 
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.user.id),
+  })
+
+  const emailVerified = user?.emailVerified !== null
+
   return (
     <DashboardShell
       user={{
@@ -46,6 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       role={membership.role as Role}
     >
       {children}
+      <VerificationPrompt emailVerified={emailVerified} role={membership.role} />
     </DashboardShell>
   )
 }

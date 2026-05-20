@@ -20,8 +20,8 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
   if (!workspaceId || !targetUserId || !newRole) {
     throw new ValidationError("workspaceId, userId, and role fields are required.")
   }
-  if (newRole !== "co_owner" && newRole !== "developer") {
-    throw new ValidationError("Invalid role provided. Role must be co_owner or developer.")
+  if (newRole !== "primary_owner" && newRole !== "co_owner" && newRole !== "developer") {
+    throw new ValidationError("Invalid role provided. Role must be primary_owner, co_owner, or developer.")
   }
 
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
@@ -31,6 +31,43 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
 
   if (targetUserId === membership.userId) {
     throw new ValidationError("You cannot modify your own role.")
+  }
+
+  if (newRole === "primary_owner") {
+    if (membership.role !== "primary_owner") {
+      throw new ForbiddenError("Only the primary owner can transfer workspace ownership.")
+    }
+
+    // Atomically transfer ownership and demote the current owner to co_owner
+    await db.transaction(async (tx) => {
+      // 1. Promote target user to primary_owner
+      await tx
+        .update(workspaceMembers)
+        .set({ role: "primary_owner" })
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, targetUserId)
+          )
+        )
+
+      // 2. Demote initiating primary owner to co_owner
+      await tx
+        .update(workspaceMembers)
+        .set({ role: "co_owner" })
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, membership.userId)
+          )
+        )
+    })
+
+    await invalidateWorkspaceMemberCache(workspaceId, targetUserId)
+    await invalidateWorkspaceMemberCache(workspaceId, membership.userId)
+
+    revalidatePath("/team/overview")
+    return
   }
 
   if (membership.role === "co_owner") {

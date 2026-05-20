@@ -23,7 +23,8 @@ export default async function TeamOverviewPage() {
   const members = await getTeamOverview(membership.workspaceId)
 
   const totalSeconds = members.reduce((sum, m) => sum + m.totalSeconds, 0)
-  const activeDevs = members.filter((m) => m.isActive).length
+  const activeDevs = members.filter((m) => m.role === "developer" && m.isActive).length
+  const totalDevs = members.filter((m) => m.role === "developer").length
   const topLanguages = members
     .filter((m) => m.topLanguage)
     .reduce<Record<string, number>>((acc, m) => {
@@ -41,8 +42,8 @@ export default async function TeamOverviewPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <Card className="text-center">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Total Team Hours
@@ -53,7 +54,7 @@ export default async function TeamOverviewPage() {
             <p className="text-xs text-muted-foreground mt-1">This week</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="text-center">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Active Devs Today
@@ -62,11 +63,11 @@ export default async function TeamOverviewPage() {
           <CardContent>
             <p className="text-3xl font-bold">{activeDevs}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              {members.length} total members
+              {totalDevs} total developers
             </p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="col-span-2 md:col-span-1 text-center">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Top Language
@@ -79,7 +80,11 @@ export default async function TeamOverviewPage() {
         </Card>
       </div>
 
-      <TeamOverviewGrid members={members} workspaceId={membership.workspaceId} />
+      <TeamOverviewGrid
+        members={members.filter((m) => m.userId !== session.user.id)}
+        workspaceId={membership.workspaceId}
+        viewerRole={membership.role}
+      />
     </div>
   )
 }

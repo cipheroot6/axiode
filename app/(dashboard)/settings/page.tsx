@@ -8,6 +8,8 @@ import { ProfileForm } from "@/components/settings/profile-form"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 
+import { DeleteAccountSection } from "@/components/settings/delete-account-section"
+
 export default async function SettingsPage() {
   const session = await getSession()
   if (!session?.user) redirect("/login")
@@ -71,15 +73,21 @@ export default async function SettingsPage() {
         </Card>
       )}
 
+      {membership.role === "developer" && (
+        <section>
+          <ApiKeyManager
+            initialKeys={userApiKeys.map((key) => ({
+              id: key.id,
+              name: key.name,
+              lastUsedAt: key.lastUsedAt,
+              createdAt: key.createdAt,
+            }))}
+          />
+        </section>
+      )}
+
       <section>
-        <ApiKeyManager
-          initialKeys={userApiKeys.map((key) => ({
-            id: key.id,
-            name: key.name,
-            lastUsedAt: key.lastUsedAt,
-            createdAt: key.createdAt,
-          }))}
-        />
+        <DeleteAccountSection />
       </section>
     </div>
   )

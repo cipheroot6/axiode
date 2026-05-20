@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
           </div>
         </div>
         <div className="space-y-1">
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl whitespace-nowrap">
             Forgot Password
           </h1>
           <p className="text-base text-muted-foreground max-w-[320px] mx-auto">
@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
         {/* Premium Top Border Glow */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
 
-        <CardHeader className="space-y-2 p-8 pb-4">
+        <CardHeader className="space-y-1 px-3 pt-2 pb-0 text-center">
           <CardTitle className="text-2xl font-bold tracking-tight">
             Recovery Link
           </CardTitle>
@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="grid gap-6 p-8 pt-4">
+        <CardContent className="grid gap-4 px-3 pt-2 pb-4">
           {isSent ? (
             <div className="flex flex-col items-center justify-center py-6 text-center space-y-4 animate-in zoom-in-95 duration-500">
               <div className="h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center border border-green-500/20">
@@ -143,15 +143,17 @@ export default function ForgotPasswordPage() {
           )}
         </CardContent>
 
-        <CardFooter className="flex flex-col space-y-4 p-8 pt-0 bg-white/[0.01] border-t border-white/[0.04]">
-          <div className="text-sm text-muted-foreground pt-4 text-center">
-            Remember your password?{" "}
-            <a
-              href="/login"
-              className="relative z-50 text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary cursor-pointer"
-            >
-              Sign in instead
-            </a>
+        <CardFooter className="flex flex-col space-y-4 px-3 py-3 bg-white/[0.01] border-t border-white/[0.04]">
+          <div className="text-sm text-muted-foreground pt-3 text-center">
+            Remember your password?
+            <span className="block mt-1">
+              <a
+                href="/login"
+                className="relative z-50 text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary cursor-pointer"
+              >
+                Sign in instead
+              </a>
+            </span>
           </div>
         </CardFooter>
       </Card>

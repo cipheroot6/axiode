@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -20,9 +19,16 @@ import { GoogleIcon as Google } from "@/components/shared/google-icon";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
 
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="w-full max-w-[360px] mx-auto mt-20 text-center text-muted-foreground">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="w-full max-w-[360px] mx-auto mt-20 text-center text-muted-foreground">
+          Loading...
+        </div>
+      }
+    >
       <LoginForm />
     </Suspense>
   );
@@ -66,19 +72,10 @@ function LoginForm() {
   return (
     <div className="w-full max-w-[360px] space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-1000 ease-out">
       <div className="flex flex-col items-center space-y-3 text-center">
-        <div className="relative">
-          <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full animate-pulse" />
-          <div className="relative rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 backdrop-blur-sm shadow-2xl">
-            <Github className="h-8 w-8 text-primary" />
-          </div>
-        </div>
         <div className="space-y-1">
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl whitespace-nowrap">
             Welcome back
           </h1>
-          <p className="text-base text-muted-foreground max-w-[300px] mx-auto">
-            The developer productivity engine awaits.
-          </p>
         </div>
       </div>
 
@@ -86,17 +83,14 @@ function LoginForm() {
         {/* Premium Top Border Glow */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
 
-        <CardHeader className="space-y-2 p-8 pb-4">
+        <CardHeader className="space-y-0 px-3 pt-2 pb-0 text-center">
           <CardTitle className="text-2xl font-bold tracking-tight">
             Sign in
           </CardTitle>
-          <CardDescription className="text-sm text-muted-foreground">
-            Access your productivity metrics and team analytics.
-          </CardDescription>
         </CardHeader>
 
-        <CardContent className="grid gap-6 p-8 pt-4">
-          <div className="grid grid-cols-2 gap-4">
+        <CardContent className="grid gap-4 px-3 pt-2 pb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button
               variant="outline"
               onClick={() => signIn("github", { callbackUrl })}
@@ -151,21 +145,13 @@ function LoginForm() {
             </div>
 
             <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <Label
-                  htmlFor="password"
-                  title="Password"
-                  className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 relative z-50"
-                >
-                  Password
-                </Label>
-                <a
-                  href="/forgot-password"
-                  className="relative z-50 text-[10px] uppercase tracking-widest text-primary hover:underline underline-offset-4 font-bold decoration-2 decoration-primary/20 cursor-pointer"
-                >
-                  Forgot password?
-                </a>
-              </div>
+              <Label
+                htmlFor="password"
+                title="Password"
+                className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80 relative z-50"
+              >
+                Password
+              </Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
                 <Input
@@ -199,14 +185,24 @@ function LoginForm() {
           </form>
         </CardContent>
 
-        <CardFooter className="flex flex-col space-y-4 p-8 pt-0 bg-white/[0.01] border-t border-white/[0.04]">
-          <div className="text-sm text-muted-foreground pt-4 text-center">
-            Don&apos;t have an account?{" "}
+        <CardFooter className="flex flex-col space-y-4 px-3 py-3 bg-white/[0.01] border-t border-white/[0.04]">
+          <div className="text-sm text-muted-foreground pt-3 text-center">
+            Don&apos;t have an account?
+            <span className="block mt-1">
+              <Link
+                href="/signup"
+                className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
+              >
+                Create one for free
+              </Link>
+            </span>
+          </div>
+          <div className="text-center pt-2">
             <Link
-              href="/signup"
-              className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
+              href="/forgot-password"
+              className="relative z-50 text-[11px] uppercase tracking-widest text-muted-foreground hover:text-primary transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/20 cursor-pointer"
             >
-              Create one for free
+              Forgot password?
             </Link>
           </div>
         </CardFooter>
