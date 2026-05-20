@@ -253,15 +253,23 @@ export const proxy = auth(async (req) => {
         ? "'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com"
         : `'self' 'nonce-${nonce}' 'strict-dynamic' https://*.sentry.io https://va.vercel-scripts.com`;
       
-      const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
+      const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
       deniedResponse.headers.set("Content-Security-Policy", csp);
       return deniedResponse;
     }
   }
 
   const nonce = btoa(crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "");
+  const isDev = process.env.NODE_ENV === "development";
+  const scriptSrc = isDev
+    ? "'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com"
+    : `'self' 'nonce-${nonce}' 'strict-dynamic' https://*.sentry.io https://va.vercel-scripts.com`;
+
+  const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
+
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
 
   let response: NextResponse;
 
@@ -310,13 +318,6 @@ export const proxy = auth(async (req) => {
     "Strict-Transport-Security",
     "max-age=63072000; includeSubDomains; preload",
   );
-
-  const isDev = process.env.NODE_ENV === "development";
-  const scriptSrc = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval' https://*.sentry.io https://va.vercel-scripts.com"
-    : `'self' 'nonce-${nonce}' 'strict-dynamic' https://*.sentry.io https://va.vercel-scripts.com`;
-
-  const csp = `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://avatars.githubusercontent.com https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.sentry.io; frame-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';`;
   response.headers.set("Content-Security-Policy", csp);
 
   return response;

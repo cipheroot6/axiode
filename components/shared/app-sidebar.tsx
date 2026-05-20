@@ -123,7 +123,10 @@ function SidebarUser({
         <Button
           variant="ghost"
           size="icon-xs"
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          onClick={async () => {
+            await signOut({ redirect: false })
+            window.location.href = "/login"
+          }}
           className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
         >
           <LogOut className="size-3.5" />
