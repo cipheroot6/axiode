@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server"
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 import { createHash } from "crypto"
@@ -7,6 +8,35 @@ import { redis } from "@/lib/upstash/redis"
 
 function hashKey(rawKey: string): string {
   return createHash("sha256").update(rawKey).digest("hex")
+}
+
+/**
+ * Extract an API key from the Authorization header of a request.
+ * Supports both:
+ *   Authorization: Bearer <raw_key>
+ *   Authorization: Basic <base64(:raw_key)>   (wakatime-cli format — empty username)
+ */
+export function extractApiKeyFromRequest(req: NextRequest): string | null {
+  const header = req.headers.get("authorization")
+  if (!header) return null
+
+  if (header.startsWith("Bearer ")) {
+    return header.slice(7).trim()
+  }
+
+  if (header.startsWith("Basic ")) {
+    try {
+      const encoded = header.slice(6)
+      const decoded = Buffer.from(encoded, "base64").toString("utf-8")
+      // Basic format: "username:password" or ":api_key" (wakatime-cli sends empty username)
+      const colonIdx = decoded.indexOf(":")
+      return decoded.slice(colonIdx + 1).trim() || null
+    } catch {
+      return null
+    }
+  }
+
+  return null
 }
 
 export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {

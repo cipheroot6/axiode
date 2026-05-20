@@ -147,6 +147,17 @@ export const codingSessions = pgTable("coding_sessions", {
   notes: text("notes"),
   startedAt: timestamp("started_at").notNull(),
   endedAt: timestamp("ended_at").notNull(),
+  // valid values: "coding" | "debugging" | "building" | "ai coding" | "code reviewing"
+  category: text("category"),
+  aiLineChanges: integer("ai_line_changes"),
+  humanLineChanges: integer("human_line_changes"),
+  agent: text("agent"),
+  // valid values: "file" | "app" | "domain"
+  entityType: text("entity_type"),
+  plugin: text("plugin"),
+  lineNo: integer("line_no"),
+  cursorPos: integer("cursor_pos"),
+  linesInFile: integer("lines_in_file"),
 })
 
 // ── API Keys (VS Code extension auth) ───────────────────────────────────────

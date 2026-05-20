@@ -1,0 +1,158 @@
+import { NextRequest, NextResponse } from "next/server"
+import { extractApiKeyFromRequest, validateApiKey } from "@/lib/auth/api-keys"
+import { normalizeHeartbeat, processHeartbeat } from "@/lib/services/heartbeat"
+import { handleApiError } from "@/lib/safe-action"
+import { AuthError, ValidationError, AppError } from "@/lib/errors"
+import { db } from "@/lib/db"
+import { codingSessions } from "@/lib/db/schema"
+import { eq, and, gte, lt, sql } from "drizzle-orm"
+
+const WAKATIME_PATH_TODAY = "statusbar/today"
+
+function formatDuration(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.round((totalSeconds % 3600) / 60)
+
+  if (hours === 0 && minutes === 0) return "0 mins"
+  if (hours === 0) return `${minutes} mins`
+  if (minutes === 0) return `${hours} hrs`
+  return `${hours} hrs ${minutes} mins`
+}
+
+function digital(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  return `${hours}:${String(minutes).padStart(2, "0")}`
+}
+
+function decimal(totalSeconds: number): string {
+  return (totalSeconds / 3600).toFixed(2)
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ wakatime: string[] }> },
+) {
+  try {
+    const { wakatime } = await params
+    const joined = wakatime.join("/")
+
+    if (joined !== WAKATIME_PATH_TODAY) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+
+    const rawKey = extractApiKeyFromRequest(req)
+    if (!rawKey) {
+      throw new AuthError("Missing or invalid authorization scheme.")
+    }
+
+    const apiKey = await validateApiKey(rawKey)
+    if (!apiKey) {
+      throw new AuthError("Invalid API key.")
+    }
+
+    const now = new Date()
+    const startOfDay = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    const startOfTomorrow = new Date(startOfDay)
+    startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
+
+    const [result] = await db
+      .select({
+        totalSeconds: sql<number>`COALESCE(SUM(duration_seconds), 0)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, apiKey.userId),
+          eq(codingSessions.source, "ide"),
+          gte(codingSessions.startedAt, startOfDay),
+          lt(codingSessions.startedAt, startOfTomorrow),
+        ),
+      )
+
+    const totalSeconds = result?.totalSeconds ?? 0
+
+    const text = formatDuration(totalSeconds)
+    const dig = digital(totalSeconds)
+    const dec = decimal(totalSeconds)
+
+    return NextResponse.json({
+      data: {
+        id: crypto.randomUUID(),
+        user_id: apiKey.userId,
+        range: "today",
+        is_including_today: true,
+        total_seconds: totalSeconds,
+        human_readable_total: text,
+        human_readable_daily_average: text,
+        has_team_features: false,
+        is_already_upgraded: false,
+        is_upgrade_pending: false,
+        grand_total: {
+          text,
+          digital: dig,
+          decimal: dec,
+          total_seconds: totalSeconds,
+          hours: Math.floor(totalSeconds / 3600),
+          minutes: Math.round((totalSeconds % 3600) / 60),
+        },
+        categories: [
+          {
+            name: "coding",
+            text,
+            total_seconds: totalSeconds,
+            digital: dig,
+            decimal: dec,
+          },
+        ],
+      },
+    })
+  } catch (error) {
+    const res = handleApiError(error)
+    const status = error instanceof AppError ? error.statusCode : 500
+    return NextResponse.json(res, { status })
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ wakatime: string[] }> },
+) {
+  try {
+    const rawKey = extractApiKeyFromRequest(req)
+    if (!rawKey) {
+      throw new AuthError("Missing or invalid authorization scheme.")
+    }
+
+    const apiKey = await validateApiKey(rawKey)
+    if (!apiKey) {
+      throw new AuthError("Invalid API key.")
+    }
+
+    let body: unknown
+    try {
+      body = await req.json()
+    } catch {
+      throw new ValidationError("Invalid JSON payload.")
+    }
+
+    const rawHeartbeats = Array.isArray(body) ? body : [body]
+    const heartbeats = rawHeartbeats.map(normalizeHeartbeat)
+
+    for (const hb of heartbeats) {
+      await processHeartbeat(hb, apiKey.userId)
+    }
+
+    // wakatime-cli expects a response with a `data.id` field.
+    // Without it the CLI logs errors, though heartbeats still go through.
+    return NextResponse.json({
+      data: {
+        id: crypto.randomUUID(),
+      },
+    })
+  } catch (error) {
+    const res = handleApiError(error)
+    const status = error instanceof AppError ? error.statusCode : 500
+    return NextResponse.json(res, { status })
+  }
+}

@@ -29,6 +29,20 @@
       "when": 1779187429542,
       "tag": "0003_motionless_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1779187500000,
+      "tag": "0004_enable_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1779292800000,
+      "tag": "0005_add_wakatime_fields",
+      "breakpoints": true
     }
   ]
 }
