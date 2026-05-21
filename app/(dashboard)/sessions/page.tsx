@@ -34,7 +34,7 @@ export default async function SessionsPage() {
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-extrabold tracking-tight text-white">Sessions</h1>
         <p className="text-sm text-muted-foreground/60 font-medium">
-          Real-time coding duration timer and details ledger of your development sprints.
+          Real-time activity tracker and ledger for your meetings, research, debugging, and development sprints.
         </p>
       </div>
       <SessionTimer workspaceId={membership.workspaceId} />

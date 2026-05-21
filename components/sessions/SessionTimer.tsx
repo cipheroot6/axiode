@@ -46,6 +46,11 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
   ].join(":");
 
   const handleStart = () => {
+    if (!project.trim() || !language.trim()) {
+      setError("Project and Category are required to start a session.");
+      return;
+    }
+    setError(null);
     start();
   };
 
@@ -57,16 +62,20 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
 
   const handleConfirm = async () => {
     if (!stopData) return;
+    if (!project.trim() || !language.trim()) {
+      setError("Project and Category are required.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
 
     try {
       const result = await createCodingSession({
         workspaceId,
-        project,
-        language,
+        project: project.trim(),
+        language: language.trim(),
         durationSeconds: stopData.durationSeconds,
-        notes,
+        notes: notes.trim() || undefined,
         startedAt: stopData.startedAt.toISOString(),
         endedAt: stopData.endedAt.toISOString(),
       });
@@ -105,24 +114,36 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
               <Label htmlFor="project">Project</Label>
               <Input
                 id="project"
-                placeholder="e.g. dev-pulse"
+                placeholder="e.g. dev-pulse, client-abc"
                 value={project}
-                onChange={(e) => setProject(e.target.value)}
+                onChange={(e) => {
+                  setProject(e.target.value);
+                  if (error) setError(null);
+                }}
                 disabled={isRunning}
               />
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="language">Language</Label>
+              <Label htmlFor="language">Category</Label>
               <Input
                 id="language"
-                placeholder="e.g. TypeScript"
+                placeholder="e.g. Meeting, Research, Debugging, Coding"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onChange={(e) => {
+                  setLanguage(e.target.value);
+                  if (error) setError(null);
+                }}
                 disabled={isRunning}
               />
             </div>
           </div>
+
+          {error && !showConfirmDialog && (
+            <div className="text-sm text-destructive font-medium text-center">
+              {error}
+            </div>
+          )}
 
           <div className="flex gap-3">
             <Button
@@ -150,9 +171,9 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Stop Session</DialogTitle>
+            <DialogTitle>Log Activity</DialogTitle>
             <DialogDescription>
-              Confirm your coding session details.
+              Confirm your tracked activity details.
             </DialogDescription>
           </DialogHeader>
 
@@ -162,7 +183,7 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
               <div className="text-right font-medium">{formattedTime}</div>
               <div className="text-muted-foreground">Project</div>
               <div className="text-right font-medium">{project || "—"}</div>
-              <div className="text-muted-foreground">Language</div>
+              <div className="text-muted-foreground">Category</div>
               <div className="text-right font-medium">{language || "—"}</div>
             </div>
 

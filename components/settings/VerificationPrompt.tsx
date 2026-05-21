@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Mail, Loader2, CheckCircle } from "lucide-react"
@@ -14,21 +14,14 @@ export function VerificationPrompt({
   emailVerified: boolean
   role: string
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => {
+    if (typeof window === "undefined") return false
+    if (role !== "primary_owner" || emailVerified) return false
+    const today = new Date().toISOString().split("T")[0]
+    return localStorage.getItem("last_email_verify_prompt_date") !== today
+  })
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
-
-  useEffect(() => {
-    if (role !== "primary_owner" || emailVerified) return
-
-    const key = "last_email_verify_prompt_date"
-    const today = new Date().toISOString().split("T")[0] // YYYY-MM-DD
-    const lastPromptDate = localStorage.getItem(key)
-
-    if (lastPromptDate !== today) {
-      setOpen(true)
-    }
-  }, [role, emailVerified])
 
   async function handleSend() {
     setLoading(true)

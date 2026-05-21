@@ -10,6 +10,7 @@ import { AuthError, ValidationError } from "@/lib/errors"
 import { randomBytes } from "crypto"
 import { addHours } from "date-fns"
 import { sendEmail } from "@/lib/email/client"
+import { uploadToCloudinary } from "@/lib/cloudinary"
 
 export const updateProfile = safeAction(async (formData: FormData) => {
   const session = await getSession()
@@ -103,4 +104,63 @@ export const sendVerificationEmailAction = safeAction(async () => {
       </div>
     `,
   })
+})
+
+export const uploadAvatar = safeAction(async (formData: FormData) => {
+  const session = await getSession()
+  if (!session?.user?.id) {
+    throw new AuthError("Not authenticated.")
+  }
+
+  const file = formData.get("file") as File | null
+  if (!file || file.size === 0) {
+    throw new ValidationError("No file provided.")
+  }
+
+  if (!file.type.startsWith("image/")) {
+    throw new ValidationError("File must be an image.")
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new ValidationError("Image must be smaller than 5MB.")
+  }
+
+  try {
+    const imageUrl = await uploadToCloudinary(file)
+    await db
+      .update(users)
+      .set({ image: imageUrl })
+      .where(eq(users.id, session.user.id))
+
+    revalidatePath("/settings")
+    return { imageUrl }
+  } catch (error) {
+    console.error("Cloudinary upload action failed:", error)
+    throw new ValidationError(error instanceof Error ? error.message : "Failed to upload avatar.")
+  }
+})
+
+export const syncOAuthAvatar = safeAction(async () => {
+  const session = await getSession()
+  if (!session?.user?.id) {
+    throw new AuthError("Not authenticated.")
+  }
+
+  const [dbUser] = await db
+    .select({ oauthImage: users.oauthImage })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1)
+
+  if (!dbUser?.oauthImage) {
+    throw new ValidationError("No connected account profile picture found.")
+  }
+
+  await db
+    .update(users)
+    .set({ image: dbUser.oauthImage })
+    .where(eq(users.id, session.user.id))
+
+  revalidatePath("/settings")
+  return { imageUrl: dbUser.oauthImage }
 })

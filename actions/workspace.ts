@@ -88,8 +88,9 @@ export const createWorkspace = safeAction(async (data: unknown) => {
         trialEndsAt: addDays(new Date(), TRIAL.durationDays),
       })
       .returning()
-  } catch (error: any) {
-    if (error.code === "23505" || error.message?.includes("unique constraint") || error.message?.includes("workspaces_slug_unique")) {
+  } catch (error: unknown) {
+    const pgError = error as { code?: string; message?: string }
+    if (pgError.code === "23505" || pgError.message?.includes("unique constraint") || pgError.message?.includes("workspaces_slug_unique")) {
       throw new ConflictError("Slug already taken")
     }
     throw error
@@ -151,4 +152,19 @@ export const removeMember = safeAction(async (workspaceId: string, userId: strin
 
   revalidatePath("/team/members")
   revalidatePath("/team/overview")
+})
+
+export const rotateInviteToken = safeAction(async (workspaceId: string) => {
+  const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
+  if (!guard.success) throw new ForbiddenError(guard.error)
+
+  const inviteToken = randomBytes(16).toString("hex")
+
+  await db
+    .update(workspaces)
+    .set({ inviteToken, updatedAt: new Date() })
+    .where(eq(workspaces.id, workspaceId))
+
+  revalidatePath("/workspace")
+  return { inviteToken }
 })

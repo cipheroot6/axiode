@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { apiKeys, workspaceMembers, workspaces } from "@/lib/db/schema"
+import { apiKeys, workspaceMembers, workspaces, users } from "@/lib/db/schema"
 import { eq, desc } from "drizzle-orm"
 import { ApiKeyManager } from "./api-key-manager"
 import { ProfileForm } from "@/components/settings/profile-form"
@@ -16,6 +16,24 @@ export default async function SettingsPage() {
 
   const userId = session.user.id
   if (!userId) redirect("/login")
+
+  const [dbUser] = await db
+    .select({
+      name: users.name,
+      email: users.email,
+      image: users.image,
+      oauthImage: users.oauthImage,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+
+  const profileUser = dbUser || {
+    name: session.user.name ?? null,
+    email: session.user.email ?? "",
+    image: session.user.image ?? null,
+    oauthImage: null,
+  }
 
   const membership = await db.query.workspaceMembers.findFirst({
     where: eq(workspaceMembers.userId, userId),
@@ -41,13 +59,7 @@ export default async function SettingsPage() {
       </div>
 
       <section>
-        <ProfileForm
-          user={{
-            name: session.user.name ?? null,
-            email: session.user.email ?? "",
-            image: session.user.image ?? null,
-          }}
-        />
+        <ProfileForm user={profileUser} />
       </section>
 
       {(membership.role === "primary_owner" || membership.role === "co_owner") && workspace && (

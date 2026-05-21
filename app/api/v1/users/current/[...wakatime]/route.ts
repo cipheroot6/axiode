@@ -3,6 +3,7 @@ import { extractApiKeyFromRequest, validateApiKey } from "@/lib/auth/api-keys"
 import { normalizeHeartbeat, processHeartbeat } from "@/lib/services/heartbeat"
 import { handleApiError } from "@/lib/safe-action"
 import { AuthError, ValidationError, AppError } from "@/lib/errors"
+import { rateLimitByKey, checkPayloadSize } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
 import { codingSessions } from "@/lib/db/schema"
 import { eq, and, gte, lt, sql } from "drizzle-orm"
@@ -41,6 +42,9 @@ export async function GET(
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
 
+    // Check payload size before processing
+    checkPayloadSize(req.headers.get("content-length"))
+
     const rawKey = extractApiKeyFromRequest(req)
     if (!rawKey) {
       throw new AuthError("Missing or invalid authorization scheme.")
@@ -50,6 +54,9 @@ export async function GET(
     if (!apiKey) {
       throw new AuthError("Invalid API key.")
     }
+
+    // Token-based rate limiting — per-key, not per-IP
+    await rateLimitByKey(`apikey:${apiKey.keyHash}`)
 
     const now = new Date()
     const startOfDay = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
@@ -116,9 +123,11 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ wakatime: string[] }> },
 ) {
   try {
+    // Check payload size before reading the body
+    checkPayloadSize(req.headers.get("content-length"))
+
     const rawKey = extractApiKeyFromRequest(req)
     if (!rawKey) {
       throw new AuthError("Missing or invalid authorization scheme.")
@@ -128,6 +137,9 @@ export async function POST(
     if (!apiKey) {
       throw new AuthError("Invalid API key.")
     }
+
+    // Token-based rate limiting — per-key, not per-IP
+    await rateLimitByKey(`apikey:${apiKey.keyHash}`)
 
     let body: unknown
     try {

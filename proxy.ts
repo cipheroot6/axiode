@@ -12,6 +12,12 @@ export const proxy = auth(async (req) => {
   const isAuthApiRoute = pathname.startsWith("/api/auth/callback/credentials");
   const isAuthRoute = isAuthPageRoute || isAuthApiRoute;
 
+  // Heartbeat endpoints use token-based rate limiting only (not IP-based)
+  // Arcjet IP limits would block an entire agency sharing one office IP
+  const isHeartbeatRoute =
+    pathname.startsWith("/api/heartbeat") ||
+    pathname.startsWith("/api/v1/users/current");
+
   const isMarketingRoute =
     (pathname === "/" || pathname.startsWith("/pricing")) &&
     !pathname.startsWith("/join");
@@ -45,7 +51,8 @@ export const proxy = auth(async (req) => {
     (isDevPageRoute && isAdmin);
 
   // Only apply rate limiting to requests that won't redirect or are API routes
-  if (!willRedirect || isAuthApiRoute) {
+  // Heartbeat routes are excluded — they use per-token rate limiting in the handler
+  if ((!willRedirect || isAuthApiRoute) && !isHeartbeatRoute) {
     const arcjetClient = isAuthRoute ? ajAuth : aj;
     const decision = await arcjetClient.protect(req, { requested: 1 });
 

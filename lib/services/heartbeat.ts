@@ -267,12 +267,11 @@ export async function processHeartbeat(
       .values({
         userId,
         workspaceId,
-        language: hb.language ?? null,
         project: inferredProject ?? null,
         source: "ide",
         durationSeconds: 0,
         startedAt: occurredAt,
-        endedAt: occurredAt,
+        // endedAt, language, category etc. come from buildSessionUpdate below
         ...buildSessionUpdate(hb, occurredAt),
       })
       .returning()

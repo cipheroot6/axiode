@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs"
 import { db } from "@/lib/db"
-import { githubConnections, workspaces, codingSessions, users } from "@/lib/db/schema"
+import { githubConnections, workspaces, codingSessions } from "@/lib/db/schema"
 import { qstash } from "@/lib/upstash/qstash"
 import { eq, and, lt, inArray, gt } from "drizzle-orm"
 import { subDays } from "date-fns"

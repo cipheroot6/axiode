@@ -78,6 +78,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const userId = (token.id as string) || (token.sub as string)
       
       if (userId) {
+        // Fetch fresh name and image to keep session in sync with DB changes
+        const [dbUser] = await db
+          .select({ name: users.name, image: users.image })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1)
+        if (dbUser) {
+          token.name = dbUser.name
+          token.picture = dbUser.image
+        }
+
         const cookieStore = await cookies()
         const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
         
@@ -122,6 +133,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const userId = (token?.id as string) || (token?.sub as string)
       if (userId) {
         session.user.id = userId
+        session.user.name = token.name as string | null
+        session.user.image = token.picture as string | null
       }
       if (token?.role !== undefined) {
         session.user.role = token.role as string | null
@@ -147,6 +160,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             },
           })
       }
+
+      // Cache the OAuth profile picture in the oauthImage database column
+      if (user.id && user.image && (account?.provider === "github" || account?.provider === "google")) {
+        await db
+          .update(users)
+          .set({ oauthImage: user.image })
+          .where(eq(users.id, user.id))
+      }
+
       return true
     },
   },

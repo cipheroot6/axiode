@@ -28,7 +28,7 @@ export function SessionList({ sessions }: SessionListProps) {
       <CardHeader className="p-6 pb-4">
         <CardTitle className="text-lg font-bold text-white">Recent Sessions</CardTitle>
         <p className="text-xs text-muted-foreground/50 mt-1 font-medium">
-          Detailed ledger of your latest active development sessions.
+          Detailed ledger of your latest tracked activities and work sessions.
         </p>
       </CardHeader>
       <CardContent className="px-6 pb-6 pt-0">
@@ -38,7 +38,7 @@ export function SessionList({ sessions }: SessionListProps) {
             <TableHeader>
               <TableRow className="hover:bg-transparent border-white/[0.04]">
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Project</TableHead>
-                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Language</TableHead>
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Category</TableHead>
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Duration</TableHead>
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Date</TableHead>
               </TableRow>

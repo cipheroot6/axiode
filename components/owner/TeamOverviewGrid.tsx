@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -59,23 +59,15 @@ function getInitials(name: string | null): string {
 
 function RoleSelect({
   member,
-  workspaceId,
   viewerRole,
   onOpenConfirm,
   onRoleUpdate,
 }: {
   member: TeamMember
-  workspaceId: string
   viewerRole: string
   onOpenConfirm: (action: ConfirmAction) => void
   onRoleUpdate: (userId: string, newRole: string) => Promise<void>
 }) {
-  const [val, setVal] = useState(member.role)
-
-  useEffect(() => {
-    setVal(member.role)
-  }, [member.role])
-
   if (member.role === "primary_owner") {
     return (
       <Badge variant="default" className="text-[10px] h-5 bg-primary text-primary-foreground font-semibold uppercase tracking-wider">
@@ -86,7 +78,7 @@ function RoleSelect({
 
   return (
     <select
-      value={val}
+      value={member.role}
       onChange={async (e) => {
         const nextRole = e.target.value as "co_owner" | "developer" | "primary_owner"
         if (nextRole === "primary_owner") {
@@ -97,7 +89,6 @@ function RoleSelect({
             newRole: "primary_owner",
           })
         } else {
-          setVal(nextRole)
           await onRoleUpdate(member.userId, nextRole)
         }
       }}
@@ -129,11 +120,6 @@ export function TeamOverviewGrid({
 }) {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null)
   const [actionLoading, setActionLoading] = useState(false)
-  const [localMembers, setLocalMembers] = useState<TeamMember[]>(members)
-
-  useEffect(() => {
-    setLocalMembers(members)
-  }, [members])
 
   async function handleDirectRoleUpdate(userId: string, newRole: string) {
     const formData = new FormData()
@@ -145,14 +131,11 @@ export function TeamOverviewGrid({
       const res = await updateMemberRole(formData)
       if (res && !res.success) {
         toast.error(res.error)
-        // Reset list back to original prop
-        setLocalMembers([...members])
       } else {
         toast.success("Role updated successfully.")
       }
     } catch {
       toast.error("Failed to update role.")
-      setLocalMembers([...members])
     }
   }
 
@@ -203,7 +186,7 @@ export function TeamOverviewGrid({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {localMembers.map((member) => {
+          {members.map((member) => {
             const canRemove =
               viewerRole === "primary_owner" ||
               (viewerRole === "co_owner" && member.role === "developer")
@@ -234,7 +217,6 @@ export function TeamOverviewGrid({
                 <TableCell>
                   <RoleSelect
                     member={member}
-                    workspaceId={workspaceId}
                     viewerRole={viewerRole}
                     onOpenConfirm={setConfirmAction}
                     onRoleUpdate={handleDirectRoleUpdate}
@@ -274,7 +256,7 @@ export function TeamOverviewGrid({
               </TableRow>
             )
           })}
-          {localMembers.length === 0 && (
+          {members.length === 0 && (
             <TableRow>
               <TableCell
                 colSpan={6}

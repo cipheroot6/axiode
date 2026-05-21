@@ -43,6 +43,13 @@
       "when": 1779292800000,
       "tag": "0005_add_wakatime_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1779361090221,
+      "tag": "0006_demonic_husk",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,9 @@
 import {
   Navbar,
   Hero,
-  SocialProof,
   Features,
   DashboardPreview,
   HowItWorks,
-  Testimonials,
   PricingPreview,
   FAQ,
   CTASection,

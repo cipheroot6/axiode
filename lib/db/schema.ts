@@ -35,6 +35,7 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified"),
   password: text("password"), // null for OAuth-only users
   image: text("image"),
+  oauthImage: text("oauth_image"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
 
