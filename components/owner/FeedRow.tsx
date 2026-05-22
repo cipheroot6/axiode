@@ -65,7 +65,7 @@ export function FeedRow({ row }: { row: FeedRowData }) {
           <Badge variant="secondary" className="text-[10px] h-5">
             {row.language}
           </Badge>
-          <span>{formatDuration(row.durationSeconds)}</span>
+          <span>{formatDuration(row.durationSeconds, false)}</span>
           <span
             className={`capitalize ${
               row.source === "ide"

@@ -88,10 +88,6 @@ export default async function ProjectsPage({
                       <p className="font-medium text-foreground">{p.devCount}</p>
                       <p className="text-xs">devs</p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-medium text-foreground">{p.sessionCount}</p>
-                      <p className="text-xs">sessions</p>
-                    </div>
                     <div className="text-right min-w-[80px]">
                       <p className="text-xs">
                         {p.lastActive

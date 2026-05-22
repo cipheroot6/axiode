@@ -35,7 +35,7 @@ export function ActivityLineChart({ data }: { data: ActivityData[] }) {
   return (
     <ResponsiveContainer width="100%" height={300}>
       <LineChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis
           dataKey="date"
           tickFormatter={(d: string) => {
@@ -45,9 +45,16 @@ export function ActivityLineChart({ data }: { data: ActivityData[] }) {
               return d
             }
           }}
-          className="text-xs text-muted-foreground"
+          stroke="var(--border)"
+          tick={{ fill: "var(--muted-foreground)" }}
+          className="text-xs"
         />
-        <YAxis className="text-xs text-muted-foreground" unit="h" />
+        <YAxis
+          stroke="var(--border)"
+          tick={{ fill: "var(--muted-foreground)" }}
+          className="text-xs"
+          unit="h"
+        />
         <Tooltip
           labelFormatter={(label) => {
             if (typeof label !== "string") return label
@@ -62,7 +69,7 @@ export function ActivityLineChart({ data }: { data: ActivityData[] }) {
         <Line
           type="monotone"
           dataKey="hours"
-          stroke="hsl(var(--primary))"
+          stroke="var(--primary)"
           strokeWidth={2}
           dot={false}
           activeDot={{ r: 4 }}

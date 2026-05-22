@@ -53,24 +53,26 @@ export default async function DevDrilldownPage({
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
-      <div className="flex items-center gap-4">
-        <Avatar className="size-14">
-          {member.image && <AvatarImage src={member.image} alt={member.name ?? ""} />}
-          <AvatarFallback className="text-lg">{getInitials(member.name)}</AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold">{member.name ?? "Unnamed"}</h1>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-            <span>{member.email}</span>
-            <span aria-hidden="true">·</span>
-              <Badge variant={member.role === "primary_owner" || member.role === "co_owner" ? "default" : "secondary"}>
-              {member.role}
-            </Badge>
-            <span aria-hidden="true">·</span>
-            <span>Joined {new Date(member.joinedAt).toLocaleDateString()}</span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar className="size-14 shrink-0">
+            {member.image && <AvatarImage src={member.image} alt={member.name ?? ""} />}
+            <AvatarFallback className="text-lg">{getInitials(member.name)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-white truncate">{member.name ?? "Unnamed"}</h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground mt-1">
+              <span className="truncate">{member.email}</span>
+              <span aria-hidden="true" className="text-muted-foreground/30">·</span>
+              <Badge variant={member.role === "primary_owner" || member.role === "co_owner" ? "default" : "secondary"} className="capitalize">
+                {member.role?.replace("_", " ")}
+              </Badge>
+              <span aria-hidden="true" className="text-muted-foreground/30">·</span>
+              <span className="shrink-0">Joined {new Date(member.joinedAt).toLocaleDateString()}</span>
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 mt-2 sm:mt-0">
           {[30, 60, 90].map((d) => (
             <a
               key={d}

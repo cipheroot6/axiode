@@ -50,7 +50,7 @@ export default async function TeamOverviewPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{formatDuration(totalSeconds)}</p>
+            <p className="text-3xl font-bold">{formatDuration(totalSeconds, false)}</p>
             <p className="text-xs text-muted-foreground mt-1">This week</p>
           </CardContent>
         </Card>

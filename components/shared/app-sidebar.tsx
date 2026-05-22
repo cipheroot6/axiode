@@ -165,7 +165,11 @@ export function AppSidebar({
       <div className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-white/[0.06] bg-background/80 backdrop-blur-md px-4 lg:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="hover:bg-white/[0.05] transition-colors rounded-lg">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hover:bg-white/[0.05] transition-colors rounded-lg focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:border-transparent"
+            >
               <Menu className="size-5 text-foreground/80" />
               <span className="sr-only">Toggle navigation</span>
             </Button>
