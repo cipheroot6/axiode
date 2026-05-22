@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Home, ArrowRight, Compass } from "lucide-react"
+import { ArrowLeft, Compass } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export default function NotFound() {
@@ -30,25 +30,15 @@ export default function NotFound() {
           </p>
         </div>
 
-        {/* Navigation Buttons */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
+        {/* Navigation Button */}
+        <div className="flex justify-center pt-4">
           <Button
             asChild
-            className="flex items-center justify-center gap-2 h-11 px-6 font-semibold bg-white text-black hover:bg-zinc-200 transition-all shadow-lg shadow-white/5 group"
-          >
-            <Link href="/dashboard">
-              Go to Dashboard
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant="outline"
-            className="flex items-center justify-center gap-2 h-11 px-6 font-semibold border-white/10 bg-white/[0.02] hover:bg-white/[0.08] hover:text-white transition-all"
+            className="flex items-center justify-center gap-2 h-11 px-8 font-semibold bg-white text-black hover:bg-zinc-200 transition-all shadow-lg shadow-white/5 group"
           >
             <Link href="/">
-              <Home className="h-4 w-4" />
-              Return Home
+              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+              Go Back
             </Link>
           </Button>
         </div>

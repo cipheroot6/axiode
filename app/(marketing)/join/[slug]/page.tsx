@@ -7,6 +7,7 @@ import { Users, Loader2, AlertCircle, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { joinWorkspace, getWorkspaceBySlug } from "@/actions/join"
+import { GithubIcon as Github } from "@/components/shared/github-icon"
 
 type WorkspaceInfo = {
   id: string
@@ -23,7 +24,7 @@ export default function JoinPage() {
   const token = searchParams.get("t") || ""
 
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null)
-  const [fetchError, setFetchError] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const joiningRef = useRef(false)
 
@@ -32,8 +33,11 @@ export default function JoinPage() {
   useEffect(() => {
     if (!slug || !token) return
     getWorkspaceBySlug(slug, token).then((res) => {
-      if (res.success && res.data) setWorkspace(res.data)
-      else setFetchError(true)
+      if (res.success && res.data) {
+        setWorkspace(res.data)
+      } else {
+        setErrorMsg(res.error || "This invite link is invalid or has expired.")
+      }
     })
   }, [slug, token])
 
@@ -45,15 +49,15 @@ export default function JoinPage() {
           setDone(true)
           router.push(res.data.redirectTo)
         } else if (!res.success && res.code === "UNAUTHORIZED") {
-          signIn(undefined, { callbackUrl: window.location.href })
+          signIn("github", { callbackUrl: window.location.href })
         } else {
-          setFetchError(true)
+          setErrorMsg(res.error || "Failed to join the workspace.")
         }
       })
     }
   }, [status, workspace, done, token, router])
 
-  if (invalidParams || fetchError) {
+  if (invalidParams || errorMsg) {
     return (
       <div className="flex items-center justify-center min-h-[80vh] px-4">
         <Card className="w-full max-w-md border-white/[0.08] bg-white/[0.02] backdrop-blur-2xl text-center">
@@ -64,8 +68,8 @@ export default function JoinPage() {
               </div>
             </div>
             <CardTitle className="text-2xl">Invalid Invite Link</CardTitle>
-            <CardDescription className="text-base">
-              This invite link is invalid or has expired. Contact the workspace owner for a new one.
+            <CardDescription className="text-base text-zinc-300">
+              {errorMsg || "This invite link is invalid or has expired. Contact the workspace owner for a new one."}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -98,18 +102,19 @@ export default function JoinPage() {
           </CardHeader>
           <CardFooter className="flex flex-col gap-3">
             <Button
-              onClick={() => signIn(undefined, { callbackUrl: window.location.href })}
-              className="w-full h-12 text-base font-bold"
+              onClick={() => signIn("github", { callbackUrl: window.location.href })}
+              className="w-full h-12 text-base font-bold shadow-[0_0_20px_rgba(var(--primary),0.3)] hover:shadow-[0_0_30px_rgba(var(--primary),0.5)] transition-all duration-500 bg-primary text-primary-foreground group flex items-center justify-center gap-2"
             >
-              Sign in to Join
-              <ArrowRight className="ml-2 h-5 w-5" />
+              <Github className="h-5 w-5 text-primary-foreground transition-transform group-hover:scale-110" />
+              Sign in with GitHub (Recommended)
             </Button>
-            <p className="text-xs text-muted-foreground">
-              Don&apos;t have an account?{" "}
-              <button onClick={() => router.push(`/signup?callbackUrl=${encodeURIComponent(window.location.href)}`)} className="text-primary hover:underline font-medium">
-                Sign up
-              </button>
-            </p>
+            <Button
+              variant="outline"
+              onClick={() => router.push(`/signup?callbackUrl=${encodeURIComponent(window.location.href)}`)}
+              className="w-full h-12 text-base font-semibold border-white/10 bg-white/[0.03] hover:bg-white/[0.08] hover:text-white transition-all duration-300"
+            >
+              Show other options
+            </Button>
           </CardFooter>
         </Card>
       </div>

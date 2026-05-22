@@ -57,18 +57,25 @@ export function BillingInsightsDashboard({
         </span>
       </div>
 
-      <div className="text-base text-muted-foreground">
+      <div className="space-y-2 text-base text-muted-foreground">
         {mounted ? (
           totalHighRiskSeconds > 0 ? (
             <>
-              At an average rate of{" "}
-              <span className="font-semibold text-white">${hourlyRate}/hr</span>,
-              the <span className="font-semibold text-white">{totalHours.toFixed(1)} unbilled hours</span> represent{" "}
-              <span className="font-semibold text-primary">${potentialRevenue.toFixed(2)}</span>{" "}
-              in potential recovered revenue this week.
+              <p>
+                At an average rate of{" "}
+                <span className="font-semibold text-white">${hourlyRate}/hr</span>,
+                the <span className="font-semibold text-white">{totalHours.toFixed(1)} unbilled hours</span> represent{" "}
+                <span className="font-semibold text-primary">${potentialRevenue.toFixed(2)}</span>{" "}
+                in potential recovered revenue this week.
+              </p>
+              <p className="text-sm text-muted-foreground/80">
+                Projected annually, this represents{" "}
+                <span className="font-semibold text-primary">${(potentialRevenue * 52).toFixed(2)}</span>{" "}
+                in potential recovered revenue.
+              </p>
             </>
           ) : (
-            <span>Great! No unbilled hours detected this week.</span>
+            <span>Start using to get analysis.</span>
           )
         ) : (
           "Loading…"

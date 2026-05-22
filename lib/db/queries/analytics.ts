@@ -52,11 +52,26 @@ export async function getCodingStreak(userId: string): Promise<number> {
     .groupBy(sql`DATE(started_at)`)
     .orderBy(sql`DATE(started_at) DESC`)
 
-  let streak = 0
-  const today = new Date()
+  if (sessions.length === 0) {
+    return 0
+  }
 
+  const today = new Date()
+  const todayStr = today.toISOString().split("T")[0]
+  const yesterdayStr = subDays(today, 1).toISOString().split("T")[0]
+
+  const latestDateStr = sessions[0].date
+  if (latestDateStr !== todayStr && latestDateStr !== yesterdayStr) {
+    return 0
+  }
+
+  // Parse latestDateStr safely into a UTC date to prevent timezone roll-overs
+  const [year, month, day] = latestDateStr.split("-").map(Number)
+  const latestDate = new Date(Date.UTC(year, month - 1, day))
+
+  let streak = 0
   for (let i = 0; i < sessions.length; i++) {
-    const expected = subDays(today, i).toISOString().split("T")[0]
+    const expected = subDays(latestDate, i).toISOString().split("T")[0]
     if (sessions[i].date === expected) {
       streak++
     } else {

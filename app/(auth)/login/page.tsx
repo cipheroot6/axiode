@@ -39,6 +39,8 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const rawCallback = searchParams.get("callbackUrl");
+  const signupHref = rawCallback ? `/signup?callbackUrl=${encodeURIComponent(rawCallback)}` : "/signup";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -190,7 +192,7 @@ function LoginForm() {
             Don&apos;t have an account?
             <span className="block mt-1">
               <Link
-                href="/signup"
+                href={signupHref}
                 className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
               >
                 Create one for free

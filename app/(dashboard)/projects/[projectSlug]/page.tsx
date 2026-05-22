@@ -75,6 +75,7 @@ export default async function ProjectDetailPage({
               date: d.date,
               totalSeconds: Number(d.totalSeconds),
             }))}
+            days={days}
           />
         </CardContent>
       </Card>

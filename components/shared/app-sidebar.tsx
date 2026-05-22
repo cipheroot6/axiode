@@ -42,7 +42,7 @@ const navItems: NavItem[] = [
 const ownerNavItems: NavItem[] = [
   { label: "Team Overview", href: "/team/overview", icon: Users },
   { label: "Projects", href: "/projects", icon: FolderOpen },
-  { label: "Billing Insights", href: "/insights", icon: TrendingUp },
+  { label: "Insights", href: "/insights", icon: TrendingUp },
   { label: "Activity Feed", href: "/team/feed", icon: Activity },
   { label: "Report Builder", href: "/reports/builder", icon: FileText },
   { label: "Workspace", href: "/workspace", icon: Building2 },
@@ -52,6 +52,7 @@ const ownerNavItems: NavItem[] = [
 const coOwnerNavItems: NavItem[] = [
   { label: "Team Overview", href: "/team/overview", icon: Users },
   { label: "Projects", href: "/projects", icon: FolderOpen },
+  { label: "Insights", href: "/insights", icon: TrendingUp },
   { label: "Activity Feed", href: "/team/feed", icon: Activity },
   { label: "Report Builder", href: "/reports/builder", icon: FileText },
   { label: "Workspace", href: "/workspace", icon: Building2 },

@@ -41,6 +41,8 @@ function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/onboarding";
+  const rawCallback = searchParams.get("callbackUrl");
+  const loginHref = rawCallback ? `/login?callbackUrl=${encodeURIComponent(rawCallback)}` : "/login";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,7 +70,7 @@ function SignupForm() {
 
       if (signInResult?.error) {
         toast.error("Account created. Please sign in.");
-        router.push("/login");
+        router.push(loginHref);
         return;
       }
 
@@ -222,7 +224,7 @@ function SignupForm() {
             Already have an account?
             <span className="block mt-1">
               <Link
-                href="/login"
+                href={loginHref}
                 className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
               >
                 Sign in here

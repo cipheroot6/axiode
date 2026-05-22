@@ -8,7 +8,7 @@ import { formatDuration } from "@/lib/utils"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ActivityHeatmap, LanguagePieChart, ProjectBarChart } from "@/components/charts"
+import { ActivityHeatmap, ActivityLineChart, LanguagePieChart, ProjectBarChart } from "@/components/charts"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 function getInitials(name: string | null): string {
@@ -131,6 +131,15 @@ export default async function DevDrilldownPage({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Activity Timeline</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActivityLineChart data={heatmap} days={days} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

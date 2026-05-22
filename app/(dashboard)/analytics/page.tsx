@@ -69,7 +69,7 @@ export default async function AnalyticsPage() {
           </p>
         </CardHeader>
         <CardContent className="px-6 pb-6 pt-0">
-          <ActivityLineChart data={heatmap} />
+          <ActivityLineChart data={heatmap} days={30} />
         </CardContent>
       </Card>
 

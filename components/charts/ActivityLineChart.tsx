@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import {
   LineChart,
   Line,
@@ -9,20 +10,45 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts"
-import { format, parseISO } from "date-fns"
+import { format, parseISO, subDays } from "date-fns"
 
 type ActivityData = {
   date: string
   totalSeconds: number
 }
 
-export function ActivityLineChart({ data }: { data: ActivityData[] }) {
-  const chartData = data
-    .map((d) => ({
-      date: d.date,
-      hours: Math.round((d.totalSeconds / 3600) * 10) / 10,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date))
+function formatHours(hours: number): string {
+  if (hours === 0) return "0h"
+  const totalMinutes = Math.round(hours * 60)
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  if (h === 0) return `${m}m`
+  if (m === 0) return `${h}h`
+  return `${h}h ${m}m`
+}
+
+export function ActivityLineChart({ data, days = 30 }: { data: ActivityData[]; days?: number }) {
+  const chartData = useMemo(() => {
+    const dateMap = new Map<string, number>()
+    data.forEach((d) => {
+      if (d.date) {
+        const dateStr = d.date.split("T")[0]
+        dateMap.set(dateStr, d.totalSeconds)
+      }
+    })
+
+    const result = []
+    const today = new Date()
+    for (let i = days - 1; i >= 0; i--) {
+      const dateStr = subDays(today, i).toISOString().split("T")[0]
+      const totalSeconds = dateMap.get(dateStr) ?? 0
+      result.push({
+        date: dateStr,
+        hours: Math.round((totalSeconds / 3600) * 10) / 10,
+      })
+    }
+    return result
+  }, [data, days])
 
   if (chartData.length === 0) {
     return (
@@ -48,23 +74,33 @@ export function ActivityLineChart({ data }: { data: ActivityData[] }) {
           stroke="var(--border)"
           tick={{ fill: "var(--muted-foreground)" }}
           className="text-xs"
+          padding={{ left: 16, right: 16 }}
         />
         <YAxis
           stroke="var(--border)"
           tick={{ fill: "var(--muted-foreground)" }}
           className="text-xs"
-          unit="h"
+          tickFormatter={(v) => formatHours(Number(v))}
         />
         <Tooltip
-          labelFormatter={(label) => {
-            if (typeof label !== "string") return label
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null
+            const dateStr = typeof label === "string" ? label : ""
+            let formattedLabel = dateStr
             try {
-              return format(parseISO(label), "MMM d, yyyy")
-            } catch {
-              return label
-            }
+              formattedLabel = format(parseISO(dateStr), "MMM d, yyyy")
+            } catch {}
+
+            const hoursVal = Number(payload[0].value)
+            return (
+              <div className="rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-xs shadow-xl text-left">
+                <p className="font-semibold text-white mb-0.5">{formattedLabel}</p>
+                <p className="text-muted-foreground">
+                  Hours: {formatHours(hoursVal)}
+                </p>
+              </div>
+            )
           }}
-          formatter={(value) => [`${value}h`, "Hours"]}
         />
         <Line
           type="monotone"
