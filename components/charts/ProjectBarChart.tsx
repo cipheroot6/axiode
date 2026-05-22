@@ -94,7 +94,7 @@ export function ProjectBarChart({ data }: { data: ProjectData[] }) {
           isAnimationActive={false}
           label={{
             position: "right",
-            formatter: (v: number) => `${v}h`,
+            formatter: (v) => (v ?? "") + "h",
             fill: "var(--muted-foreground)",
             fontSize: 11,
           }}
