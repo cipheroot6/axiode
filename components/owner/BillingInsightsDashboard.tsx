@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Input } from "@/components/ui/input"
 
-const STORAGE_KEY = "devpulse-hourly-rate"
+const STORAGE_KEY = "axiode-hourly-rate"
 
 export function BillingInsightsDashboard({
   totalHighRiskSeconds,

@@ -114,7 +114,7 @@ export function SessionTimer({ workspaceId }: SessionTimerProps) {
               <Label htmlFor="project">Project</Label>
               <Input
                 id="project"
-                placeholder="e.g. dev-pulse, client-abc"
+                placeholder="e.g. axiode, client-abc"
                 value={project}
                 onChange={(e) => {
                   setProject(e.target.value);

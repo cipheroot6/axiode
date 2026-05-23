@@ -141,10 +141,10 @@ function SidebarLogo() {
   return (
     <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-6">
       <div className="flex size-7 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold">
-        DP
+        AX
       </div>
       <span className="text-sm font-semibold text-sidebar-foreground">
-        DevPulse
+        Axiode
       </span>
     </div>
   )
@@ -187,7 +187,7 @@ export function AppSidebar({
             </div>
           </SheetContent>
         </Sheet>
-        <span className="text-sm font-semibold tracking-wider uppercase text-foreground/90">DevPulse</span>
+        <span className="text-sm font-semibold tracking-wider uppercase text-foreground/90">Axiode</span>
       </div>
 
       {/* Desktop: fixed sidebar */}

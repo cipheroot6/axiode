@@ -14,7 +14,7 @@ export function CTASection() {
           Start shipping with clarity.
         </h2>
         <p className="mx-auto mt-5 max-w-lg text-base text-white/35">
-          Join 1,200+ engineering teams who use DevPulse to track output,
+          Join 1,200+ engineering teams who use Axiode to track output,
           eliminate waste, and prove their value to clients.
         </p>
         <div className="mt-10">

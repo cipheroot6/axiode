@@ -5,7 +5,7 @@ import { Providers } from "@/components/providers";
 import { headers } from "next/headers";
 
 export const metadata: Metadata = {
-  title: "DevPulse",
+  title: "Axiode",
   description: "Productivity tracker for developers",
 };
 

@@ -24,7 +24,7 @@ export function DashboardPreview() {
               <div className="h-2.5 w-2.5 rounded-full bg-white/10" />
             </div>
             <div className="ml-4 flex-1 rounded-md bg-white/[0.04] px-3 py-1 text-xs text-white/20">
-              app.devpulse.io/dashboard
+              axiode.vercel.app/dashboard
             </div>
           </div>
 

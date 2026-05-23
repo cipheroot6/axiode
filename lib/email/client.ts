@@ -23,8 +23,8 @@ export async function sendEmail({
     },
     body: JSON.stringify({
       sender: {
-        name: "DevPulse",
-        email: process.env.EMAIL_FROM || "noreply@devpulse.app",
+        name: "Axiode",
+        email: process.env.EMAIL_FROM || "noreply@axiode.vercel.app",
       },
       to: [{ email: to }],
       subject,

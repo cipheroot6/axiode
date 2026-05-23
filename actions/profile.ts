@@ -91,10 +91,10 @@ export const sendVerificationEmailAction = safeAction(async () => {
 
   await sendEmail({
     to: email,
-    subject: "Verify your email - DevPulse",
+    subject: "Verify your email - Axiode",
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 30px; background-color: #09090b; color: #fafafa; border-radius: 16px; border: 1px solid #27272a;">
-        <h2 style="color: #ffffff; font-size: 22px; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.025em;">Verify your DevPulse email address</h2>
+        <h2 style="color: #ffffff; font-size: 22px; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.025em;">Verify your Axiode email address</h2>
         <p style="color: #a1a1aa; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">Please click the button below to confirm your email address and verify your workspace administrative access.</p>
         <div style="margin-bottom: 28px;">
           <a href="${verifyLink}" style="display: inline-block; background-color: #3b82f6; color: #ffffff; font-weight: 700; font-size: 15px; padding: 12px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);">Verify Email Address</a>

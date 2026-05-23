@@ -31,7 +31,7 @@ export const getExportData = safeAction(async (
     where: eq(workspaces.id, workspaceId),
   })
   if (!workspace?.plan || !canExportData(workspace.plan)) {
-    throw new ForbiddenError("Export requires an active DevPulse subscription.")
+    throw new ForbiddenError("Export requires an active Axiode subscription.")
   }
 
   const rows = await getSessionsForExport(userId, from, to)

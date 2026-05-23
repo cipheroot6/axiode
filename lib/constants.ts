@@ -1,4 +1,4 @@
-export const APP_NAME = "DevPulse";
+export const APP_NAME = "Axiode";
 export const APP_DESCRIPTION = "Developer productivity tracker";
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 

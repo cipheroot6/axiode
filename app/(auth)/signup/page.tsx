@@ -87,7 +87,7 @@ function SignupForm() {
       <div className="flex flex-col items-center space-y-3 text-center">
         <div className="space-y-1">
           <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl whitespace-nowrap">
-            Join DevPulse
+            Join Axiode
           </h1>
           <p className="text-base text-muted-foreground max-w-[300px] mx-auto">
             Stop loosing billable hours

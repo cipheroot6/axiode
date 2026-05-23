@@ -61,8 +61,8 @@ export function Features() {
             an engineering team
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base text-white/35">
-            DevPulse replaces scattered spreadsheets and status meetings with a
-            single source of truth for developer productivity.
+          Axiode replaces scattered spreadsheets and status meetings with a
+          single source of truth for developer productivity.
           </p>
         </div>
 

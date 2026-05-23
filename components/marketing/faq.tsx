@@ -10,7 +10,7 @@ const faqs = [
   },
   {
     q: "What data do you collect from my developers?",
-    a: "DevPulse tracks coding session duration, commit metadata (message, timestamp, file count), and PR activity via GitHub. We never read source code or store file contents. All data is encrypted at rest and in transit.",
+    a: "Axiode tracks coding session duration, commit metadata (message, timestamp, file count), and PR activity via GitHub. We never read source code or store file contents. All data is encrypted at rest and in transit.",
   },
   {
     q: "Can I generate reports for my clients?",

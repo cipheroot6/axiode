@@ -312,7 +312,7 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
 // ─── Billing Insights ────────────────────────────────────────────────────────
 
 // Extends the existing trial insight queries for the permanent ROI screen
-// Shows owners what DevPulse caught this week that would have been missed
+// Shows owners what Axiode caught this week that would have been missed
 export async function getBillingInsights(workspaceId: string, timezone: string = "UTC") {
   const since = subDays(new Date(), 7)
   const MICRO_THRESHOLD = 15 * 60 // 15 minutes in seconds

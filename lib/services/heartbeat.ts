@@ -5,7 +5,7 @@ import { z } from "zod"
 import { ValidationError, NotFoundError } from "@/lib/errors"
 import { redis } from "@/lib/upstash/redis"
 
-// Accept both dev-pulse native and WakaTime-for-IDE heartbeat format.
+// Accept both axiode native and WakaTime-for-IDE heartbeat format.
 // WakaTime sends via wakatime-cli with camelCase field names.
 export const heartbeatSchema = z.object({
   time: z.number(),
@@ -123,7 +123,7 @@ type IdeSessionCache = {
 }
 
 async function resolveWorkspaceId(userId: string): Promise<string> {
-  const wsCacheKey = `devpulse:user:${userId}:workspaceId`
+  const wsCacheKey = `axiode:user:${userId}:workspaceId`
   let workspaceId: string | null = null
   try {
     workspaceId = await redis.get<string>(wsCacheKey)
@@ -153,7 +153,7 @@ async function resolveWorkspaceId(userId: string): Promise<string> {
 }
 
 async function getCachedSession(userId: string): Promise<IdeSessionCache | null> {
-  const key = `devpulse:user:${userId}:active-ide-session`
+  const key = `axiode:user:${userId}:active-ide-session`
   try {
     return await redis.get<IdeSessionCache>(key)
   } catch (err) {
@@ -163,7 +163,7 @@ async function getCachedSession(userId: string): Promise<IdeSessionCache | null>
 }
 
 async function setCachedSession(userId: string, session: IdeSessionCache): Promise<void> {
-  const key = `devpulse:user:${userId}:active-ide-session`
+  const key = `axiode:user:${userId}:active-ide-session`
   try {
     await redis.set(key, session, { ex: 300 })
   } catch (err) {

@@ -76,7 +76,7 @@ export const proxy = auth(async (req) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} - DevPulse</title>
+  <title>${title} - Axiode</title>
   <style>
     body {
       background-color: #000000;

@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     }).onConflictDoNothing()
 
     await qstash.publishJSON({
-      url: `${process.env.NEXT_PUBLIC_APP_URL || "https://devpulse.app"}/api/worker/github-sync`,
+      url: `${process.env.NEXT_PUBLIC_APP_URL || "https://axiode.vercel.app"}/api/worker/github-sync`,
       body: { userId: connection.userId },
     })
 

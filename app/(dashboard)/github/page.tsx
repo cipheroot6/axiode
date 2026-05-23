@@ -41,7 +41,7 @@ export default async function GitHubPage() {
       <div className="flex flex-col gap-1.5">
         <h1 className="text-3xl font-extrabold tracking-tight text-white">GitHub Integration</h1>
         <p className="text-sm text-muted-foreground/60 font-medium">
-          Sync your repositories and automate commit logging directly inside your DevPulse workspace.
+          Sync your repositories and automate commit logging directly inside your Axiode workspace.
         </p>
       </div>
 
@@ -84,7 +84,7 @@ export default async function GitHubPage() {
           {isConnected ? (
             <div className="space-y-2 rounded-xl border border-white/[0.04] bg-white/[0.01] p-4 text-xs font-medium leading-relaxed text-white/80">
               <p>
-                DevPulse is active and listening to commits and push event webhooks from your synced GitHub repositories. Your coding hours will automatically log on commit triggers.
+                Axiode is active and listening to commits and push event webhooks from your synced GitHub repositories. Your coding hours will automatically log on commit triggers.
               </p>
               {connection.lastSyncedAt && (
                 <p className="text-muted-foreground text-[11px] font-semibold mt-2">

@@ -138,7 +138,7 @@ export default async function InsightsPage() {
       <Card className="border-primary/20 bg-primary/[0.03]">
         <CardHeader>
           <CardTitle className="text-lg">
-            DevPulse caught{" "}
+            Axiode caught{" "}
             <span className="text-primary">
               {formatDuration(totalHighRiskSeconds)}
             </span>{" "}

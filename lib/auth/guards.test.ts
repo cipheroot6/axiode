@@ -71,7 +71,7 @@ test("requireWorkspaceRole - success paths map role correctly and caches it", as
   })
 
   // Verify the membership is cached in the mock Redis store
-  const cachedVal = await redis.get(`devpulse:workspace:${workspaceId}:user:user-123:membership`)
+  const cachedVal = await redis.get(`axiode:workspace:${workspaceId}:user:user-123:membership`)
   assert.deepStrictEqual(cachedVal, {
     id: "membership-123",
     role: "co_owner",
@@ -86,7 +86,7 @@ test("requireWorkspaceRole - prioritizes cache hit over database queries", async
   setMockWorkspaceMember(null)
   
   const workspaceId = "7a7522f1-628b-4a5f-a39c-29ea02674391"
-  const cacheKey = `devpulse:workspace:${workspaceId}:user:user-123:membership`
+  const cacheKey = `axiode:workspace:${workspaceId}:user:user-123:membership`
   
   // Populate the cache with custom credentials
   await redis.set(cacheKey, { id: "cached-membership-abc", role: "developer" })
@@ -108,7 +108,7 @@ test("invalidateWorkspaceMemberCache - deletes the correct cache key", async () 
   redisMock.clear()
   const workspaceId = "7a7522f1-628b-4a5f-a39c-29ea02674391"
   const userId = "user-123"
-  const cacheKey = `devpulse:workspace:${workspaceId}:user:${userId}:membership`
+  const cacheKey = `axiode:workspace:${workspaceId}:user:${userId}:membership`
   
   // Set cache key
   await redis.set(cacheKey, { id: "membership-123", role: "developer" })

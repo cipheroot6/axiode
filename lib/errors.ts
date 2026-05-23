@@ -1,5 +1,5 @@
 /**
- * Centralized error hierarchy for DevPulse.
+ * Centralized error hierarchy for Axiode.
  *
  * Every error the application throws should extend AppError.
  * This ensures consistent error handling, logging, and user-facing messages.

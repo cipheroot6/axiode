@@ -33,7 +33,7 @@ export async function rateLimitByKey(
   windowSeconds: number = DEFAULT_WINDOW_SECONDS,
 ): Promise<void> {
   const bucket = Math.floor(Date.now() / (windowSeconds * 1000))
-  const redisKey = `devpulse:ratelimit:${key}:${bucket}`
+  const redisKey = `axiode:ratelimit:${key}:${bucket}`
 
   const count = await redis.incr(redisKey)
 

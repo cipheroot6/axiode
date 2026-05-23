@@ -13,7 +13,7 @@ const steps = [
     icon: BarChart3,
     title: "Track",
     description:
-      "DevPulse automatically captures coding sessions, commits, PRs, and focus time across your entire team.",
+      "Axiode automatically captures coding sessions, commits, PRs, and focus time across your entire team.",
   },
   {
     number: "03",

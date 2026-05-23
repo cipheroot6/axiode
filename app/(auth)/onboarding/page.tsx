@@ -36,7 +36,7 @@ export default function OnboardingPage() {
   const [workspaceSlug, setWorkspaceSlug] = useState("");
   const isSlugChecking = false;
   const slugError = "";
-  const [inviteLink, setInviteLink] = useState("devpulse.app/join/...");
+  const [inviteLink, setInviteLink] = useState("axiode.vercel.app/join/...");
   const router = useRouter();
 
   // Auth guard: redirect unauthenticated users to signup
@@ -203,7 +203,7 @@ export default function OnboardingPage() {
                   <div className="relative">
                     <div className="flex items-center space-x-0 group">
                       <div className="h-11 flex items-center px-4 rounded-l-lg border border-r-0 border-white/10 bg-white/[0.02] text-sm text-muted-foreground group-focus-within:border-primary/50 group-focus-within:bg-white/[0.04] transition-all">
-                        devpulse.app/
+                        axiode.vercel.app/
                       </div>
                       <Input
                         id="slug"

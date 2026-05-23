@@ -8,12 +8,12 @@ export default function BrevoProvider(
     id: "email",
     type: "email",
     name: "Email",
-    from: process.env.EMAIL_FROM || "noreply@devpulse.app",
+    from: process.env.EMAIL_FROM || "noreply@axiode.vercel.app",
     maxAge: 60 * 60,
     async sendVerificationRequest({ identifier: email, url }) {
       await sendEmail({
         to: email,
-        subject: "Sign in to DevPulse",
+        subject: "Sign in to Axiode",
         html: buildMagicLinkEmail(url),
       })
     },
@@ -41,7 +41,7 @@ function buildMagicLinkEmail(url: string): string {
           <tr>
             <td style="padding:48px 40px;">
               <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#fff;letter-spacing:-0.02em;">
-                Sign in to DevPulse
+                Sign in to Axiode
               </h1>
               <p style="margin:0 0 32px;font-size:14px;color:#888;line-height:1.6;">
                 Click the button below to securely sign in. This link expires in 1 hour.
@@ -50,7 +50,7 @@ function buildMagicLinkEmail(url: string): string {
                 <tr>
                   <td style="border-radius:10px;background:#6366f1;">
                     <a href="${escapedUrl}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:14px;font-weight:600;color:#fff;text-decoration:none;letter-spacing:0.01em;">
-                      Sign in to DevPulse →
+                      Sign in to Axiode →
                     </a>
                   </td>
                 </tr>

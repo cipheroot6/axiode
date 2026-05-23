@@ -138,7 +138,7 @@ export function ExportButton({
                   Premium Export Feature
                 </DialogTitle>
                 <DialogDescription className="text-muted-foreground/80 mt-2">
-                  Analytics data export is exclusive to DevPulse premium workspaces.
+                  Analytics data export is exclusive to Axiode premium workspaces.
                 </DialogDescription>
               </DialogHeader>
 
@@ -192,7 +192,7 @@ function exportCSV(rows: ExportRow[], from: Date, to: Date) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url
-  a.download = `devpulse-${from.toISOString().split("T")[0]}-to-${to.toISOString().split("T")[0]}.csv`
+  a.download = `axiode-${from.toISOString().split("T")[0]}-to-${to.toISOString().split("T")[0]}.csv`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -201,7 +201,7 @@ function exportPDF(rows: ExportRow[], from: Date, to: Date) {
   const doc = new jsPDF()
 
   doc.setFontSize(16)
-  doc.text("DevPulse — Coding Activity Report", 14, 20)
+  doc.text("Axiode — Coding Activity Report", 14, 20)
   doc.setFontSize(10)
   doc.text(
     `Period: ${from.toLocaleDateString()} – ${to.toLocaleDateString()}`,
@@ -229,6 +229,6 @@ function exportPDF(rows: ExportRow[], from: Date, to: Date) {
   })
 
   doc.save(
-    `devpulse-${from.toISOString().split("T")[0]}-to-${to.toISOString().split("T")[0]}.pdf`
+    `axiode-${from.toISOString().split("T")[0]}-to-${to.toISOString().split("T")[0]}.pdf`
   )
 }

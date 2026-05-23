@@ -99,7 +99,7 @@ export default function JoinPage() {
             </div>
             <CardTitle className="text-2xl">Join {workspace.name}</CardTitle>
             <CardDescription className="text-base">
-              You&apos;ve been invited to join <strong>{workspace.name}</strong> on DevPulse. Sign in or create an account to get started.
+              You&apos;ve been invited to join <strong>{workspace.name}</strong> on Axiode. Sign in or create an account to get started.
             </CardDescription>
           </CardHeader>
           <CardFooter className="flex flex-col gap-3">

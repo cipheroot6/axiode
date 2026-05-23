@@ -42,7 +42,7 @@ async function handler(req: NextRequest) {
 
   await sendEmail({
     to: user.email,
-    subject: "Your DevPulse weekly report",
+    subject: "Your Axiode weekly report",
     html: weeklyReportTemplate({
       name: user.name ?? "there",
       totalHours: totalSeconds / 3600,

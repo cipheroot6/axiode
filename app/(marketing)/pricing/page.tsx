@@ -63,7 +63,7 @@ export default function PricingPage() {
       <header className="fixed top-0 z-50 w-full border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="text-lg font-bold tracking-tight text-white">
-            DevPulse
+            Axiode
           </Link>
           <nav className="flex items-center gap-6">
             <Link
@@ -227,7 +227,7 @@ export default function PricingPage() {
       <footer className="border-t border-white/[0.06] px-6 py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 md:flex-row">
           <span className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} DevPulse. All rights reserved.
+            &copy; {new Date().getFullYear()} Axiode. All rights reserved.
           </span>
           <Link href="/" className="text-sm text-muted-foreground transition-colors hover:text-white">
             Home

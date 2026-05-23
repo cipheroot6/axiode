@@ -31,7 +31,7 @@ export function LockoutScreen({
             Your 7-day trial has ended.
           </h1>
           <p className="text-muted-foreground text-lg">
-            Here is what DevPulse caught while your team was working.
+            Here is what Axiode caught while your team was working.
           </p>
         </div>
 
@@ -65,7 +65,7 @@ export function LockoutScreen({
 
         <div className="border rounded-xl p-6 space-y-4 bg-muted/40">
           <p className="text-xl font-semibold">
-            DevPulse found{" "}
+            Axiode found{" "}
             <span className="text-primary">
               {insights.totalUnloggedHours} high-risk unbilled hours
             </span>{" "}

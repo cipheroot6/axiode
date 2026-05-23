@@ -93,8 +93,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
         
         const cacheKey = activeWorkspaceId
-          ? `devpulse:user:${userId}:workspace:${activeWorkspaceId}:role`
-          : `devpulse:user:${userId}:active-role`
+          ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
+          : `axiode:user:${userId}:active-role`
         
         let role: string | null = null
         try {

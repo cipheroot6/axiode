@@ -17,8 +17,8 @@ async function getKey(): Promise<CryptoKey> {
     {
       name: "HKDF",
       hash: "SHA-256",
-      salt: new TextEncoder().encode("devpulse-token-encryption-salt"),
-      info: new TextEncoder().encode("devpulse-token-encryption-info"),
+      salt: new TextEncoder().encode("axiode-token-encryption-salt"),
+      info: new TextEncoder().encode("axiode-token-encryption-info"),
     },
     baseKey,
     { name: ALGORITHM, length: 256 },

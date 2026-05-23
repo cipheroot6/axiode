@@ -26,9 +26,9 @@ export function Navbar() {
           className="flex items-center gap-2 text-lg font-bold tracking-tight text-white"
         >
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white">
-            <span className="text-sm font-black text-black">D</span>
+            <span className="text-sm font-black text-black">A</span>
           </div>
-          DevPulse
+          Axiode
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

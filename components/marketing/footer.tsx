@@ -41,9 +41,9 @@ export function Footer() {
               className="flex items-center gap-2 text-lg font-bold text-white"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white">
-                <span className="text-sm font-black text-black">D</span>
+                <span className="text-sm font-black text-black">A</span>
               </div>
-              DevPulse
+              Axiode
             </Link>
             <p className="mt-3 text-sm leading-relaxed text-white/25">
               Productivity intelligence
@@ -77,7 +77,7 @@ export function Footer() {
         {/* Bottom bar */}
         <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-white/[0.04] pt-8 md:flex-row">
           <span className="text-xs text-white/15">
-            &copy; {new Date().getFullYear()} DevPulse. All rights reserved.
+            &copy; {new Date().getFullYear()} Axiode. All rights reserved.
           </span>
           <span className="text-xs text-white/15">
             Built for agencies that ship.

@@ -29,7 +29,7 @@ export function Hero() {
 
         {/* Subheadline */}
         <p className="animate-fade-in-up-delay-2 mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/40 sm:text-xl">
-          DevPulse gives agency owners real-time visibility into developer
+          Axiode gives agency owners real-time visibility into developer
           productivity — sessions, commits, and output — so you can make
           decisions with data, not guesswork.
         </p>

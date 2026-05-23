@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button"
 import { CheckCircle2, XCircle } from "lucide-react"
 
 export const metadata = {
-  title: "Verify Email - DevPulse",
-  description: "Confirm your DevPulse account email verification.",
+  title: "Verify Email - Axiode",
+  description: "Confirm your Axiode account email verification.",
 }
 
 interface PageProps {

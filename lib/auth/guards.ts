@@ -12,10 +12,10 @@ export type GuardResult<T> = { success: true; data: T } | { success: false; erro
  * Invalidates the cached workspace membership for a user.
  */
 export async function invalidateWorkspaceMemberCache(workspaceId: string, userId: string): Promise<void> {
-  const cacheKey = `devpulse:workspace:${workspaceId}:user:${userId}:membership`
-  const roleCacheKey = `devpulse:user:${userId}:active-role`
-  const wsRoleCacheKey = `devpulse:user:${userId}:workspace:${workspaceId}:role`
-  const wsCacheKey = `devpulse:user:${userId}:workspaceId`
+  const cacheKey = `axiode:workspace:${workspaceId}:user:${userId}:membership`
+  const roleCacheKey = `axiode:user:${userId}:active-role`
+  const wsRoleCacheKey = `axiode:user:${userId}:workspace:${workspaceId}:role`
+  const wsCacheKey = `axiode:user:${userId}:workspaceId`
   try {
     await Promise.all([
       redis.del(cacheKey),
@@ -56,7 +56,7 @@ export async function requireWorkspaceRole(
   }
 
   // 1. Try fetching membership from Redis Cache
-  const cacheKey = `devpulse:workspace:${workspaceId}:user:${userId}:membership`
+  const cacheKey = `axiode:workspace:${workspaceId}:user:${userId}:membership`
   let cached: { id: string; role: Role } | null = null
 
   try {

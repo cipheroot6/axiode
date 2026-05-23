@@ -41,7 +41,7 @@ export function extractApiKeyFromRequest(req: NextRequest): string | null {
 
 export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
   const keyHash = hashKey(rawKey)
-  const cacheKey = `devpulse:apikey:${keyHash}`
+  const cacheKey = `axiode:apikey:${keyHash}`
 
   // 1. Try checking the cache
   try {

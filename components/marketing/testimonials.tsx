@@ -1,7 +1,7 @@
 const testimonials = [
   {
     quote:
-      "DevPulse completely changed how we bill clients. We went from 'trust us' to 'here's the data' — and our retention rate jumped 40%.",
+      "Axiode completely changed how we bill clients. We went from 'trust us' to 'here's the data' — and our retention rate jumped 40%.",
     name: "Marcus Chen",
     role: "CEO",
     company: "Apex Digital Agency",
@@ -9,7 +9,7 @@ const testimonials = [
   },
   {
     quote:
-      "I used to spend Friday afternoons chasing status updates. Now I open DevPulse and have a complete picture in 30 seconds.",
+      "I used to spend Friday afternoons chasing status updates. Now I open Axiode and have a complete picture in 30 seconds.",
     name: "Sarah Okonkwo",
     role: "VP Engineering",
     company: "Northwind Labs",
@@ -17,7 +17,7 @@ const testimonials = [
   },
   {
     quote:
-      "We scaled from 8 to 45 developers in 6 months. DevPulse is the only reason I didn't lose my mind. The reports alone are worth 10x the price.",
+      "We scaled from 8 to 45 developers in 6 months. Axiode is the only reason I didn't lose my mind. The reports alone are worth 10x the price.",
     name: "James Rivera",
     role: "Founder",
     company: "Studio Forge",
