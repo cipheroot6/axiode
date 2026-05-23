@@ -26,13 +26,13 @@ export const PLANS = {
     historyDays: 365,
     variantId: process.env.LEMONSQUEEZY_SCALE_VARIANT_ID,
   },
-  ultra: {
-    name: "Ultra",
+  enterprise: {
+    name: "Enterprise",
     price: 499,
     maxDevs: Infinity,
     historyDays: Infinity,
     sso: true,
-    variantId: process.env.LEMONSQUEEZY_ULTRA_VARIANT_ID,
+    variantId: process.env.LEMONSQUEEZY_ENTERPRISE_VARIANT_ID,
   },
 } as const
 

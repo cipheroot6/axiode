@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useParams, useSearchParams, useRouter } from "next/navigation"
 import { useSession, signIn } from "next-auth/react"
-import { Users, Loader2, AlertCircle, ArrowRight } from "lucide-react"
+import { Users, Loader2, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { joinWorkspace, getWorkspaceBySlug } from "@/actions/join"
@@ -33,10 +33,10 @@ export default function JoinPage() {
   useEffect(() => {
     if (!slug || !token) return
     getWorkspaceBySlug(slug, token).then((res) => {
-      if (res.success && res.data) {
-        setWorkspace(res.data)
-      } else {
+      if (!res.success) {
         setErrorMsg(res.error || "This invite link is invalid or has expired.")
+      } else if (res.data) {
+        setWorkspace(res.data)
       }
     })
   }, [slug, token])
@@ -48,10 +48,12 @@ export default function JoinPage() {
         if (res.success && res.data?.redirectTo) {
           setDone(true)
           router.push(res.data.redirectTo)
-        } else if (!res.success && res.code === "UNAUTHORIZED") {
-          signIn("github", { callbackUrl: window.location.href })
-        } else {
-          setErrorMsg(res.error || "Failed to join the workspace.")
+        } else if (!res.success) {
+          if (res.code === "UNAUTHORIZED") {
+            signIn("github", { callbackUrl: window.location.href })
+          } else {
+            setErrorMsg(res.error || "Failed to join the workspace.")
+          }
         }
       })
     }

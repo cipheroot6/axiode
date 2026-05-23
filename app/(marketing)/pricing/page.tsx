@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-type PlanId = "basic" | "growth" | "scale" | "ultra"
+type PlanId = "basic" | "growth" | "scale" | "enterprise"
 
 interface Plan {
   id: PlanId
@@ -36,8 +36,8 @@ const plans: Plan[] = [
     history: "365-day history",
   },
   {
-    id: "ultra",
-    name: "Ultra",
+    id: "enterprise",
+    name: "Enterprise",
     price: 499,
     devs: "Unlimited developers",
     history: "Unlimited history",
@@ -46,14 +46,14 @@ const plans: Plan[] = [
 ]
 
 const features = [
-  { name: "Session tracking", basic: true, growth: true, scale: true, ultra: true },
-  { name: "GitHub integration", basic: true, growth: true, scale: true, ultra: true },
-  { name: "Team analytics", basic: true, growth: true, scale: true, ultra: true },
-  { name: "API access", basic: true, growth: true, scale: true, ultra: true },
-  { name: "Historical data", basic: "90 days", growth: "90 days", scale: "365 days", ultra: "Unlimited" },
-  { name: "Developer seats", basic: "5", growth: "25", scale: "50", ultra: "Unlimited" },
-  { name: "SSO / SAML", basic: false, growth: false, scale: false, ultra: true },
-  { name: "Priority support", basic: false, growth: true, scale: true, ultra: true },
+  { name: "Session tracking", basic: true, growth: true, scale: true, enterprise: true },
+  { name: "GitHub integration", basic: true, growth: true, scale: true, enterprise: true },
+  { name: "Team analytics", basic: true, growth: true, scale: true, enterprise: true },
+  { name: "API access", basic: true, growth: true, scale: true, enterprise: true },
+  { name: "Historical data", basic: "90 days", growth: "90 days", scale: "365 days", enterprise: "Unlimited" },
+  { name: "Developer seats", basic: "5", growth: "25", scale: "50", enterprise: "Unlimited" },
+  { name: "SSO / SAML", basic: false, growth: false, scale: false, enterprise: true },
+  { name: "Priority support", basic: false, growth: true, scale: true, enterprise: true },
 ]
 
 export default function PricingPage() {
@@ -177,7 +177,7 @@ export default function PricingPage() {
                 {features.map((feature) => (
                   <tr key={feature.name} className="border-b border-white/[0.04]">
                     <td className="p-4 text-muted-foreground">{feature.name}</td>
-                    {(["basic", "growth", "scale", "ultra"] as PlanId[]).map((tier) => {
+                    {(["basic", "growth", "scale", "enterprise"] as PlanId[]).map((tier) => {
                       const val = feature[tier]
                       return (
                         <td key={tier} className="p-4 text-center">

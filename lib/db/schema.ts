@@ -12,7 +12,7 @@ import {
 import { relations } from "drizzle-orm"
 
 // ── Enums ───────────────────────────────────────────────────────────────────
-export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "ultra"])
+export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "enterprise"])
 export const roleEnum = pgEnum("role", ["primary_owner", "co_owner", "developer"])
 export const sourceEnum = pgEnum("source", ["manual", "github", "ide"])
 export const eventTypeEnum = pgEnum("event_type", [

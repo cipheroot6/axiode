@@ -53,7 +53,7 @@ async function handler() {
   // ── Data retention enforcement ──────────────────────────────────────────────
   // Runs daily. Deletes coding_sessions older than each plan's historyDays limit.
   // Keeps Neon storage microscopic — protects you from surprise storage bills.
-  // Plans with Infinity historyDays (scale, ultra) are skipped entirely.
+  // Plans with Infinity historyDays (scale, enterprise) are skipped entirely.
   const plansWithRetention = (
     Object.entries(PLANS) as [keyof typeof PLANS, { historyDays: number }][]
   ).filter(([, config]) => isFinite(config.historyDays))

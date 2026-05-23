@@ -8,7 +8,7 @@ import type { Plan } from "@/types"
 import { formatDate } from "@/lib/utils"
 import { BillingOverview, SubscriptionPlans } from "@/components/billing"
 
-const PLAN_KEYS: Plan[] = ["basic", "growth", "scale", "ultra"]
+const PLAN_KEYS: Plan[] = ["basic", "growth", "scale", "enterprise"]
 
 export default async function BillingPage() {
   const session = await getSession()

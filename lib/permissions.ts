@@ -37,14 +37,14 @@ export function getMaxDevs(plan: Plan | null): number {
   return PLANS[plan].maxDevs
 }
 
-// SSO + SAML: ultra only
+// SSO + SAML: enterprise only
 export function canUseSso(plan: Plan): boolean {
-  return plan === "ultra"
+  return plan === "enterprise"
 }
 
 // Priority support: growth and above
 export function hasPrioritySupport(plan: Plan): boolean {
-  return plan === "growth" || plan === "scale" || plan === "ultra"
+  return plan === "growth" || plan === "scale" || plan === "enterprise"
 }
 
 // Determine which plan to pitch based on current dev count
@@ -53,7 +53,7 @@ export function getRecommendedPlan(devCount: number): Plan {
   if (devCount <= PLANS.basic.maxDevs) return "basic"
   if (devCount <= PLANS.growth.maxDevs) return "growth"
   if (devCount <= PLANS.scale.maxDevs) return "scale"
-  return "ultra"
+  return "enterprise"
 }
 
 // Check if a workspace is currently in trial

@@ -13,8 +13,8 @@ export const LS_PLANS: Record<Plan, { variantId: number; plan: Plan }> = {
     variantId: Number(process.env.LEMONSQUEEZY_SCALE_VARIANT_ID),
     plan: "scale",
   },
-  ultra: {
-    variantId: Number(process.env.LEMONSQUEEZY_ULTRA_VARIANT_ID),
-    plan: "ultra",
+  enterprise: {
+    variantId: Number(process.env.LEMONSQUEEZY_ENTERPRISE_VARIANT_ID),
+    plan: "enterprise",
   },
 }

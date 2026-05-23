@@ -12,7 +12,7 @@ export type Workspace = {
   id: string;
   name: string;
   slug: string;
-  plan: "basic" | "growth" | "scale" | "ultra" | null;
+  plan: "basic" | "growth" | "scale" | "enterprise" | null;
   lsCustomerId: string | null;
   lsSubscriptionId: string | null;
   lsSubscriptionItemId: string | null;

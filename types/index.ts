@@ -1,4 +1,4 @@
-export type Plan = "basic" | "growth" | "scale" | "ultra"
+export type Plan = "basic" | "growth" | "scale" | "enterprise"
 export type Role = "primary_owner" | "co_owner" | "developer"
 export type SessionSource = "manual" | "github" | "ide"
 export type EventType = "push" | "pull_request" | "review"
