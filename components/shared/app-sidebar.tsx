@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
+import logoIcon from "@/app/icon.png"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -140,9 +142,13 @@ function SidebarUser({
 function SidebarLogo() {
   return (
     <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-6">
-      <div className="flex size-7 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold">
-        AX
-      </div>
+      <Image
+        src={logoIcon}
+        alt="Axiode logo"
+        width={28}
+        height={28}
+        className="rounded-md object-contain"
+      />
       <span className="text-sm font-semibold text-sidebar-foreground">
         Axiode
       </span>

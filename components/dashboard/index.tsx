@@ -1,18 +1,26 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Flame, Clock, Terminal, Activity } from "lucide-react"
+import { Flame, Clock, Activity } from "lucide-react"
+import { AICodingCard } from "./AICodingCard"
+
+interface AiStats {
+  aiRatio: number
+  humanRatio: number
+  topAgent: string | null
+  writeRatio: number
+}
 
 interface DashboardOverviewProps {
   streak: number
   weeklyTotalSeconds: number
-  topLanguage: string
   totalSessions: number
+  aiStats: AiStats | null
 }
 
 export function DashboardOverview({
   streak,
   weeklyTotalSeconds,
-  topLanguage,
   totalSessions,
+  aiStats,
 }: DashboardOverviewProps) {
   return (
     <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
@@ -54,23 +62,13 @@ export function DashboardOverview({
         </CardContent>
       </Card>
 
-      {/* Top Language Card */}
-      <Card className="relative overflow-hidden border border-white/[0.04] bg-[#0a0a0b] hover:border-white/[0.12] hover:shadow-[0_0_24px_rgba(139,92,246,0.04)] transition-all duration-300 transform hover:-translate-y-[2px] group">
-        {/* Purple Glow Border Top */}
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-violet-500/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-        <CardHeader className="flex flex-row items-center justify-between pb-2 px-6 pt-6">
-          <CardTitle className="text-[11px] font-extrabold tracking-widest text-muted-foreground/60 uppercase">
-            Top Language
-          </CardTitle>
-          <div className="bg-violet-500/10 p-2 rounded-xl border border-violet-500/20 group-hover:bg-violet-500/20 transition-all duration-300">
-            <Terminal className="size-4.5 text-violet-500" />
-          </div>
-        </CardHeader>
-        <CardContent className="px-6 pb-6 pt-2">
-          <div className="text-3xl font-extrabold tracking-tight text-white truncate">{topLanguage}</div>
-          <p className="text-[11px] text-muted-foreground/50 mt-1 font-medium">most used in last 30 days</p>
-        </CardContent>
-      </Card>
+      {/* AI Coding Card */}
+      <AICodingCard
+        aiRatio={aiStats?.aiRatio ?? 0}
+        humanRatio={aiStats?.humanRatio ?? 0}
+        topAgent={aiStats?.topAgent ?? null}
+        writeRatio={aiStats?.writeRatio ?? 0}
+      />
 
       {/* Total Sessions Card */}
       <Card className="relative overflow-hidden border border-white/[0.04] bg-[#0a0a0b] hover:border-white/[0.12] hover:shadow-[0_0_24px_rgba(16,185,129,0.04)] transition-all duration-300 transform hover:-translate-y-[2px] group">

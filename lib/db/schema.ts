@@ -159,6 +159,7 @@ export const codingSessions = pgTable("coding_sessions", {
   lineNo: integer("line_no"),
   cursorPos: integer("cursor_pos"),
   linesInFile: integer("lines_in_file"),
+  isWrite: boolean("is_write").default(false).notNull(),
 })
 
 // ── API Keys (VS Code extension auth) ───────────────────────────────────────

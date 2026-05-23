@@ -149,11 +149,10 @@ export async function POST(
     }
 
     const rawHeartbeats = Array.isArray(body) ? body : [body]
-    const heartbeats = rawHeartbeats.map(normalizeHeartbeat)
+    const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as any).time - (b as any).time)
+    const heartbeats = sorted.map(normalizeHeartbeat)
 
-    for (const hb of heartbeats) {
-      await processHeartbeat(hb, apiKey.userId)
-    }
+    await Promise.all(heartbeats.map(hb => processHeartbeat(hb, apiKey.userId)))
 
     // wakatime-cli expects a response with a `data.id` field.
     // Without it the CLI logs errors, though heartbeats still go through.

@@ -9,6 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatDuration, formatDate } from "@/lib/utils"
+import { SessionDetailPopover } from "@/components/sessions/SessionDetailPopover"
 
 interface SessionListSession {
   id: string
@@ -16,6 +17,16 @@ interface SessionListSession {
   language: string | null
   durationSeconds: number
   startedAt: Date
+  category?: string | null
+  aiLineChanges?: number | null
+  humanLineChanges?: number | null
+  agent?: string | null
+  plugin?: string | null
+  entityType?: string | null
+  lineNo?: number | null
+  cursorPos?: number | null
+  linesInFile?: number | null
+  isWrite?: boolean | null
 }
 
 interface SessionListProps {
@@ -41,13 +52,14 @@ export function SessionList({ sessions }: SessionListProps) {
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Category</TableHead>
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Duration</TableHead>
                 <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Date</TableHead>
+                <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold w-10">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sessions.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={4}
+                    colSpan={5}
                     className="text-center text-muted-foreground/60 py-8"
                   >
                     No sessions yet
@@ -71,6 +83,9 @@ export function SessionList({ sessions }: SessionListProps) {
                     <TableCell className="text-white/80 font-medium">{formatDuration(s.durationSeconds)}</TableCell>
                     <TableCell className="text-muted-foreground/60 font-medium">
                       {formatDate(s.startedAt)}
+                    </TableCell>
+                    <TableCell>
+                      <SessionDetailPopover session={s} />
                     </TableCell>
                   </TableRow>
                 ))

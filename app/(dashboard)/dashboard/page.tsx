@@ -5,8 +5,8 @@ import { workspaceMembers, codingSessions } from "@/lib/db/schema"
 import { eq, desc, sql } from "drizzle-orm"
 import {
   getActivityHeatmap,
-  getLanguageBreakdown,
   getCodingStreak,
+  getAICodingStats,
 } from "@/lib/db/queries/analytics"
 import { ActivityHeatmap } from "@/components/charts"
 import { DashboardOverview } from "@/components/dashboard"
@@ -22,6 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { formatDuration, formatDate } from "@/lib/utils"
 import { subDays } from "date-fns"
+import { SessionDetailPopover } from "@/components/sessions/SessionDetailPopover"
 
 export default async function DashboardPage() {
   const session = await getSession()
@@ -35,11 +36,10 @@ export default async function DashboardPage() {
   })
   if (!membership) redirect("/onboarding")
 
-  const [streak, heatmapData, languageBreakdown, recentSessions, totalResult] =
+  const [streak, heatmapData, recentSessions, totalResult, aiStats] =
     await Promise.all([
       getCodingStreak(userId),
       getActivityHeatmap(userId, 365),
-      getLanguageBreakdown(userId, 30),
       db.query.codingSessions.findMany({
         where: eq(codingSessions.userId, userId),
         orderBy: [desc(codingSessions.startedAt)],
@@ -49,17 +49,13 @@ export default async function DashboardPage() {
         .select({ count: sql<number>`count(*)` })
         .from(codingSessions)
         .where(eq(codingSessions.userId, userId)),
+      getAICodingStats(userId, 7),
     ])
 
   const weekAgo = subDays(new Date(), 7)
   const weeklyTotalSeconds = heatmapData
     .filter((d) => new Date(d.date) >= weekAgo)
     .reduce((sum, d) => sum + Number(d.totalSeconds), 0)
-
-  const topLanguage =
-    languageBreakdown.length > 0
-      ? languageBreakdown[0].language ?? "N/A"
-      : "N/A"
 
   const totalSessions = Number(totalResult[0]?.count ?? 0)
 
@@ -75,8 +71,8 @@ export default async function DashboardPage() {
       <DashboardOverview
         streak={streak}
         weeklyTotalSeconds={weeklyTotalSeconds}
-        topLanguage={topLanguage}
         totalSessions={totalSessions}
+        aiStats={aiStats}
       />
 
       <Card className="border border-white/[0.04] bg-[#0a0a0b] overflow-hidden relative">
@@ -108,13 +104,14 @@ export default async function DashboardPage() {
                   <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Language</TableHead>
                   <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Duration</TableHead>
                   <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold">Date</TableHead>
+                  <TableHead className="text-muted-foreground/50 uppercase tracking-widest text-[10px] font-bold w-10">Details</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {recentSessions.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={4}
+                      colSpan={5}
                       className="text-center text-muted-foreground/60 py-8"
                     >
                       No sessions yet
@@ -134,6 +131,9 @@ export default async function DashboardPage() {
                       <TableCell className="text-white/80 font-medium">{formatDuration(s.durationSeconds)}</TableCell>
                       <TableCell className="text-muted-foreground/60 font-medium">
                         {formatDate(s.startedAt)}
+                      </TableCell>
+                      <TableCell>
+                        <SessionDetailPopover session={s} />
                       </TableCell>
                     </TableRow>
                   ))

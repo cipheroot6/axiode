@@ -1,9 +1,9 @@
 import {
   Navbar,
   Hero,
-  Features,
-  DashboardPreview,
+  Problem,
   HowItWorks,
+  Features,
   PricingPreview,
   FAQ,
   CTASection,
@@ -15,15 +15,13 @@ export default function MarketingPage() {
     <div className="min-h-screen bg-black">
       <Navbar />
       <Hero />
-      {/* <SocialProof /> */}
-      <Features />
-      <DashboardPreview />
+      <Problem />
       <HowItWorks />
-      {/* <Testimonials /> */}
+      <Features />
       <PricingPreview />
       <FAQ />
       <CTASection />
       <Footer />
     </div>
   );
-};
+}

@@ -1,26 +1,21 @@
-import { Link2, BarChart3, Zap } from "lucide-react";
-
 const steps = [
   {
     number: "01",
-    icon: Link2,
-    title: "Connect",
+    title: "Install the Axiode extension",
     description:
-      "Link your GitHub org and invite your team. Setup takes under two minutes — no code changes required.",
+      "One-click install directly from your IDE marketplace. No complex setup, no permissions beyond your working directory. Your team is live in under two minutes.",
   },
   {
     number: "02",
-    icon: BarChart3,
-    title: "Track",
+    title: "Work exactly as you normally do",
     description:
-      "Axiode automatically captures coding sessions, commits, PRs, and focus time across your entire team.",
+      "Axiode runs silently in the background. No timers to start, no popups to dismiss, no interruptions to your flow state. Developers never know it is there — which is the point.",
   },
   {
     number: "03",
-    icon: Zap,
-    title: "Optimize",
+    title: "Review your dashboard and export invoices",
     description:
-      "Get actionable insights, identify bottlenecks, and generate client-ready reports that prove your team's value.",
+      "Every billable minute is automatically mapped to clients and projects in real time. When it is time to invoice, export a timestamped, auditable report your clients cannot dispute.",
   },
 ];
 
@@ -28,41 +23,47 @@ export function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="relative border-y border-white/[0.04] px-6 py-24"
+      className="relative border-t border-white/[0.04] px-6 py-24"
     >
-      <div className="mx-auto max-w-5xl">
+      <div className="pointer-events-none absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+      <div className="mx-auto max-w-4xl">
         <div className="mb-16 text-center">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.2em] text-white/20">
-            How It Works
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-white/20">
+            How it works
           </p>
           <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Up and running in minutes
+            Up and running in 3 minutes
           </h2>
+          <p className="mx-auto mt-4 max-w-xl text-base text-white/40">
+            No workflow changes. No developer retraining. No new habits to
+            enforce.
+          </p>
         </div>
 
-        <div className="relative grid gap-8 md:grid-cols-3">
+        <div className="relative space-y-4">
           {/* Connecting line */}
-          <div className="animate-line-grow pointer-events-none absolute top-12 left-[16.67%] right-[16.67%] hidden h-px bg-gradient-to-r from-white/[0.04] via-white/[0.08] to-white/[0.04] md:block" />
+          <div className="pointer-events-none absolute left-[27px] top-10 h-[calc(100%-80px)] w-px bg-gradient-to-b from-white/10 via-white/[0.06] to-transparent" />
 
-          {steps.map((step) => (
-            <div key={step.number} className="relative text-center">
-              {/* Step circle */}
-              <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-                <div className="absolute inset-0 rounded-full border border-white/[0.06] bg-white/[0.02]" />
-                <step.icon className="relative z-10 h-8 w-8 text-white/50" />
-              </div>
-
-              {/* Number */}
-              <div className="mb-2 text-xs font-mono text-white/20">
+          {steps.map((step, i) => (
+            <div
+              key={step.number}
+              className="group relative flex gap-6 rounded-xl border border-white/[0.06] bg-white/[0.02] p-6 transition-all hover:border-white/[0.1] hover:bg-white/[0.03]"
+              style={{ animationDelay: `${i * 0.1}s` }}
+            >
+              {/* Step number badge */}
+              <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-black text-xs font-bold text-white/40 group-hover:border-white/20 group-hover:text-white/60">
                 {step.number}
               </div>
 
-              <h3 className="mb-2 text-xl font-bold text-white">
-                {step.title}
-              </h3>
-              <p className="mx-auto max-w-xs text-sm leading-relaxed text-white/35">
-                {step.description}
-              </p>
+              <div>
+                <h3 className="mb-2 text-base font-semibold text-white">
+                  {step.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-white/40">
+                  {step.description}
+                </p>
+              </div>
             </div>
           ))}
         </div>

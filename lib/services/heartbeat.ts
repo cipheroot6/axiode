@@ -180,6 +180,7 @@ function buildSessionUpdate(hb: NormalizedHeartbeat, occurredAt: Date) {
     humanLineChanges: hb.human_line_changes,
     agent: hb.agent,
     entityType: hb.entityType,
+    isWrite: hb.isWrite,
     plugin: hb.plugin,
     lineNo: hb.lineno,
     cursorPos: hb.cursorpos,
@@ -192,9 +193,10 @@ export async function processHeartbeat(
   userId: string,
 ) {
   const now = Math.floor(Date.now() / 1000)
-  const driftSeconds = Math.abs(now - hb.time)
-  if (driftSeconds > 300) {
-    throw new ValidationError("Heartbeat timestamp is out of bounds (max 5 minutes drift allowed).")
+  const ONE_DAY = 86400
+  const ONE_MINUTE = 60
+  if (hb.time > now + ONE_MINUTE || hb.time < now - ONE_DAY) {
+    throw new ValidationError("Heartbeat timestamp is out of bounds.")
   }
 
   const occurredAt = new Date(hb.time * 1000)

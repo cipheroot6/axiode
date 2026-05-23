@@ -1,10 +1,8 @@
 export { Navbar } from "./navbar";
 export { Hero } from "./hero";
-export { SocialProof } from "./social-proof";
-export { Features } from "./features";
-export { DashboardPreview } from "./dashboard-preview";
+export { Problem } from "./problem";
 export { HowItWorks } from "./how-it-works";
-export { Testimonials } from "./testimonials";
+export { Features } from "./features";
 export { PricingPreview } from "./pricing-preview";
 export { FAQ } from "./faq";
 export { CTASection } from "./cta-section";

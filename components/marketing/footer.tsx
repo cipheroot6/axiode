@@ -1,71 +1,70 @@
 import Link from "next/link";
+import Image from "next/image";
+import logoIcon from "@/app/icon.png";
 
-const linkGroups = [
-  {
-    title: "Product",
-    links: [
-      { label: "Features", href: "#features" },
-      { label: "Pricing", href: "/pricing" },
-      { label: "Changelog", href: "#" },
-      { label: "Docs", href: "#" },
-    ],
-  },
-  {
-    title: "Company",
-    links: [
-      { label: "About", href: "#" },
-      { label: "Blog", href: "#" },
-      { label: "Careers", href: "#" },
-      { label: "Contact", href: "#" },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Privacy", href: "#" },
-      { label: "Terms", href: "#" },
-      { label: "Security", href: "#" },
-    ],
-  },
-];
+const links = {
+  Product: [
+    { label: "How it works", href: "#how-it-works" },
+    { label: "Features", href: "#features" },
+    { label: "Pricing", href: "/pricing" },
+    { label: "Dashboard", href: "/login" },
+  ],
+  Resources: [
+    {
+      label: "Industry Research",
+      href: "https://medium.com/@axiode/agency-profit-leak-2026",
+      external: true,
+    },
+    { label: "FAQ", href: "#faq" },
+  ],
+  Company: [
+    { label: "Sign up", href: "/signup" },
+    { label: "Log in", href: "/login" },
+  ],
+};
 
 export function Footer() {
   return (
     <footer className="border-t border-white/[0.04] px-6 py-16">
-      <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 md:grid-cols-4">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div>
             <Link
               href="/"
-              className="flex items-center gap-2 text-lg font-bold text-white"
+              className="mb-4 flex items-center gap-2 text-base font-bold text-white"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white">
-                <span className="text-sm font-black text-black">A</span>
-              </div>
+              <Image
+                src={logoIcon}
+                alt="Axiode logo"
+                width={24}
+                height={24}
+                className="rounded-md object-contain"
+              />
               Axiode
             </Link>
-            <p className="mt-3 text-sm leading-relaxed text-white/25">
-              Productivity intelligence
-              <br />
-              for engineering teams.
+            <p className="text-sm leading-relaxed text-white/30">
+              IDE-native billable time capture for web development agencies.
+              Capture the 33% before anyone has to remember it.
             </p>
           </div>
 
-          {/* Link columns */}
-          {linkGroups.map((group) => (
-            <div key={group.title}>
-              <h4 className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-white/30">
-                {group.title}
-              </h4>
-              <ul className="space-y-2.5">
-                {group.links.map((link) => (
-                  <li key={link.label}>
+          {/* Link groups */}
+          {Object.entries(links).map(([group, items]) => (
+            <div key={group}>
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-white/20">
+                {group}
+              </p>
+              <ul className="space-y-3">
+                {items.map((item) => (
+                  <li key={item.label}>
                     <Link
-                      href={link.href}
-                      className="text-sm text-white/25 transition-colors hover:text-white/60"
+                      href={item.href}
+                      target={"external" in item && item.external ? "_blank" : undefined}
+                      rel={"external" in item && item.external ? "noopener noreferrer" : undefined}
+                      className="text-sm text-white/40 transition-colors hover:text-white"
                     >
-                      {link.label}
+                      {item.label}
                     </Link>
                   </li>
                 ))}
@@ -74,14 +73,13 @@ export function Footer() {
           ))}
         </div>
 
-        {/* Bottom bar */}
-        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-white/[0.04] pt-8 md:flex-row">
-          <span className="text-xs text-white/15">
-            &copy; {new Date().getFullYear()} Axiode. All rights reserved.
-          </span>
-          <span className="text-xs text-white/15">
-            Built for agencies that ship.
-          </span>
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/[0.04] pt-8 sm:flex-row">
+          <p className="text-xs text-white/20">
+            © {new Date().getFullYear()} Axiode. All rights reserved.
+          </p>
+          <p className="text-xs text-white/15">
+            Built for agencies that value what they build.
+          </p>
         </div>
       </div>
     </footer>

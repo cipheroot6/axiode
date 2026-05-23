@@ -156,6 +156,179 @@ export async function getMicroSessions(workspaceId: string) {
   }
 }
 
+// ─── AI & Editor Context Queries ───────────────────────────────────────────────
+
+export async function getAICodingStats(userId: string, days: number) {
+  const since = subDays(new Date(), days)
+
+  const [stats] = await db
+    .select({
+      totalAiLines: sql<number>`COALESCE(SUM(ai_line_changes), 0)`,
+      totalHumanLines: sql<number>`COALESCE(SUM(human_line_changes), 0)`,
+      totalHeartbeats: sql<number>`COUNT(*)`,
+      writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+
+  const [agentRow] = await db
+    .select({
+      topAgent: codingSessions.agent,
+      agentLines: sql<number>`COALESCE(SUM(ai_line_changes + human_line_changes), 0)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since),
+        sql`${codingSessions.agent} IS NOT NULL`
+      )
+    )
+    .groupBy(codingSessions.agent)
+    .orderBy(sql`SUM(ai_line_changes + human_line_changes) DESC`)
+    .limit(1)
+
+  const totalAi = Number(stats?.totalAiLines ?? 0)
+  const totalHuman = Number(stats?.totalHumanLines ?? 0)
+  const totalLines = totalAi + totalHuman
+  const totalHbs = Number(stats?.totalHeartbeats ?? 0)
+  const writeHbs = Number(stats?.writeHeartbeats ?? 0)
+
+  return {
+    aiRatio: totalLines > 0 ? Math.round((totalAi / totalLines) * 100) : 0,
+    humanRatio: totalLines > 0 ? Math.round((totalHuman / totalLines) * 100) : 0,
+    topAgent: agentRow?.topAgent ?? null,
+    writeRatio: totalHbs > 0 ? Math.round((writeHbs / totalHbs) * 100) : 0,
+  }
+}
+
+export async function getAITrend(userId: string, days: number) {
+  const since = subDays(new Date(), days)
+
+  const rows = await db
+    .select({
+      date: sql<string>`DATE(ended_at)`,
+      aiLines: sql<number>`COALESCE(SUM(ai_line_changes), 0)`,
+      humanLines: sql<number>`COALESCE(SUM(human_line_changes), 0)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+    .groupBy(sql`DATE(ended_at)`)
+    .orderBy(sql`DATE(ended_at)`)
+
+  return rows.map((r) => ({
+    date: r.date,
+    aiLines: Number(r.aiLines),
+    humanLines: Number(r.humanLines),
+  }))
+}
+
+export async function getAgentBreakdown(userId: string, days: number) {
+  const since = subDays(new Date(), days)
+
+  const rows = await db
+    .select({
+      agent: codingSessions.agent,
+      totalLines: sql<number>`COALESCE(SUM(ai_line_changes + human_line_changes), 0)`,
+      sessionCount: sql<number>`COUNT(*)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since),
+        sql`${codingSessions.agent} IS NOT NULL`
+      )
+    )
+    .groupBy(codingSessions.agent)
+    .orderBy(sql`SUM(ai_line_changes + human_line_changes) DESC`)
+
+  return rows.map((r) => ({
+    agent: r.agent ?? "Unknown",
+    totalLines: Number(r.totalLines),
+    sessionCount: Number(r.sessionCount),
+  }))
+}
+
+export async function getEditorActivity(userId: string, days: number) {
+  const since = subDays(new Date(), days)
+
+  const pluginBreakdown = await db
+    .select({
+      plugin: codingSessions.plugin,
+      sessionCount: sql<number>`COUNT(*)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since),
+        sql`${codingSessions.plugin} IS NOT NULL`
+      )
+    )
+    .groupBy(codingSessions.plugin)
+    .orderBy(sql`COUNT(*) DESC`)
+
+  const entityTypeBreakdown = await db
+    .select({
+      entityType: codingSessions.entityType,
+      sessionCount: sql<number>`COUNT(*)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since),
+        sql`${codingSessions.entityType} IS NOT NULL`
+      )
+    )
+    .groupBy(codingSessions.entityType)
+    .orderBy(sql`COUNT(*) DESC`)
+
+  const writeRatio = await db
+    .select({
+      date: sql<string>`DATE(ended_at)`,
+      writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
+      totalHeartbeats: sql<number>`COUNT(*)`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+    .groupBy(sql`DATE(ended_at)`)
+    .orderBy(sql`DATE(ended_at)`)
+
+  return {
+    pluginBreakdown: pluginBreakdown.map((r) => ({
+      plugin: r.plugin ?? "Unknown",
+      sessionCount: Number(r.sessionCount),
+    })),
+    entityTypeBreakdown: entityTypeBreakdown.map((r) => ({
+      entityType: r.entityType ?? "Unknown",
+      sessionCount: Number(r.sessionCount),
+    })),
+    writeRatio: writeRatio.map((r) => ({
+      date: r.date,
+      writeRatio: Number(r.totalHeartbeats) > 0
+        ? Math.round((Number(r.writeHeartbeats) / Number(r.totalHeartbeats)) * 100)
+        : 0,
+    })),
+  }
+}
+
 export async function getOffHoursWork(workspaceId: string, timezone: string = "UTC") {
   const rows = await db
     .select({

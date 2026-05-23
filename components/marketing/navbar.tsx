@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import Image from "next/image";
+import logoIcon from "@/app/icon.png";
+
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
 
@@ -25,31 +28,33 @@ export function Navbar() {
           href="/"
           className="flex items-center gap-2 text-lg font-bold tracking-tight text-white"
         >
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white">
-            <span className="text-sm font-black text-black">A</span>
-          </div>
+          <Image
+            src={logoIcon}
+            alt="Axiode logo"
+            width={28}
+            height={28}
+            className="rounded-md object-contain"
+            priority
+          />
           Axiode
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">
-          <Link
-            href="#features"
-            className="text-sm text-white/50 transition-colors hover:text-white"
-          >
-            Features
-          </Link>
-          <Link
-            href="#how-it-works"
-            className="text-sm text-white/50 transition-colors hover:text-white"
-          >
-            How It Works
-          </Link>
-          <Link
-            href="/pricing"
-            className="text-sm text-white/50 transition-colors hover:text-white"
-          >
-            Pricing
-          </Link>
+          {[
+            { label: "Problem", href: "#problem" },
+            { label: "How it works", href: "#how-it-works" },
+            { label: "Features", href: "#features" },
+            { label: "Pricing", href: "#pricing" },
+            { label: "FAQ", href: "#faq" },
+          ].map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-sm text-white/50 transition-colors hover:text-white"
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="flex items-center gap-4">
@@ -61,9 +66,9 @@ export function Navbar() {
           </Link>
           <Link
             href="/signup"
-            className="group relative inline-flex h-9 items-center overflow-hidden rounded-lg bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-white/90"
+            className="inline-flex h-9 items-center rounded-lg bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-white/90"
           >
-            <span className="relative z-10">Get Started</span>
+            Start free trial
           </Link>
         </div>
       </div>

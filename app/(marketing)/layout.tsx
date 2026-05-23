@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Axiode — Productivity Intelligence for Engineering Teams",
+  title: "Axiode — Stop Losing Billable Hours",
   description:
-    "Real-time developer productivity tracking for agency owners. Monitor coding sessions, commits, and team output. Start your free trial today.",
+    "Axiode captures every billable minute silently inside your developers' IDE. No timesheets, no manual entry, no developer pushback. Recover the 33% of billable time your agency is currently losing.",
   openGraph: {
-    title: "Axiode — See What Your Team Actually Ships",
+    title: "Axiode — Why a Third of Your Billable Hours Never Get Invoiced",
     description:
-      "Real-time developer productivity tracking for agency owners. Monitor coding sessions, commits, and team output.",
+      "IDE-native time capture for web development agencies. Recover the 33% of billable time your team is currently losing — automatically, without touching their workflow.",
     type: "website",
   },
 };
