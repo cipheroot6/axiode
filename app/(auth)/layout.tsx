@@ -15,7 +15,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             height={28}
             className="rounded-md object-contain"
           />
-          <span className="text-sm font-semibold tracking-wide">Axiode</span>
         </Link>
       </div>
 

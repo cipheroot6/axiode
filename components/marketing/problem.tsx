@@ -36,7 +36,7 @@ export function Problem() {
   return (
     <section
       id="problem"
-      className="relative border-t border-white/[0.04] px-6 py-24"
+      className="relative overflow-hidden border-t border-white/[0.04] px-6 py-24"
     >
       <div className="pointer-events-none absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
@@ -60,11 +60,11 @@ export function Problem() {
               key={stat.value}
               className="group rounded-xl border border-white/[0.06] bg-white/[0.02] p-6 transition-all hover:border-white/[0.1] hover:bg-white/[0.03]"
             >
-              <div className="mb-3 flex items-start justify-between gap-4">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
                 <span className="text-4xl font-extrabold tracking-tight text-white">
                   {stat.value}
                 </span>
-                <span className="mt-1 rounded-full border border-white/[0.06] px-2 py-0.5 text-[10px] text-white/25">
+                <span className="rounded-full border border-white/[0.06] px-2 py-0.5 text-[10px] text-white/25">
                   {stat.source}
                 </span>
               </div>
@@ -78,7 +78,7 @@ export function Problem() {
           ))}
         </div>
 
-        <div className="mt-10 flex items-center justify-center gap-2 text-sm text-white/30">
+        <div className="mt-10 flex flex-col items-center justify-center gap-2 text-sm text-white/30 sm:flex-row">
           <span>Want the full data?</span>
           <Link
             href="https://medium.com/@axiode/agency-profit-leak-2026"

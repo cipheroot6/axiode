@@ -16,7 +16,7 @@ export function Hero() {
       : null;
 
   return (
-    <section className="relative flex min-h-screen items-center justify-center overflow-hidden px-6 pt-16">
+    <section className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-6 pt-16">
       <div className="dot-grid pointer-events-none absolute inset-0" />
       <div className="animate-glow-pulse pointer-events-none absolute left-1/2 top-1/3 h-[700px] w-[700px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.025] blur-[140px]" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,black_100%)]" />
@@ -27,7 +27,7 @@ export function Hero() {
           Backed by third-party industry research
         </div>
 
-        <h1 className="animate-fade-in-up-delay-1 text-5xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
+        <h1 className="animate-fade-in-up-delay-1 text-center text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-6xl sm:leading-[1.05] lg:text-7xl">
           Your developers are working
           <br />
           <span className="bg-gradient-to-r from-white via-white/80 to-white/40 bg-clip-text text-transparent">
@@ -42,12 +42,12 @@ export function Hero() {
         </p>
 
         {/* Calculator */}
-        <div className="animate-fade-in-up-delay-3 mx-auto mt-12 w-full max-w-xl rounded-xl border border-white/[0.08] bg-white/[0.02] p-6 backdrop-blur-sm">
-          <p className="mb-4 text-sm font-medium text-white/60">
+        <div className="animate-fade-in-up-delay-3 mx-auto mt-12 w-full max-w-xl rounded-xl border border-white/[0.08] bg-white/[0.02] p-6 text-left backdrop-blur-sm">
+          <p className="mb-4 text-center text-sm font-medium text-white/60">
             Calculate your agency&apos;s annual revenue leak
           </p>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs text-white/30">
                 Number of developers
@@ -83,7 +83,7 @@ export function Hero() {
                 : "border-white/[0.04] bg-white/[0.02]"
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs text-white/30">
                   Estimated annual revenue leak
@@ -92,13 +92,13 @@ export function Hero() {
                   Based on 33% industry-average untracked rate · AffinityLive / Accelo research
                 </p>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 text-right">
                 {leak ? (
-                  <p className="text-2xl font-extrabold text-white">
+                  <p className="whitespace-nowrap text-2xl font-extrabold text-white">
                     ${leak}
                   </p>
                 ) : (
-                  <p className="text-xl font-bold text-white/15">$—</p>
+                  <p className="whitespace-nowrap text-xl font-bold text-white/15">$—</p>
                 )}
               </div>
             </div>

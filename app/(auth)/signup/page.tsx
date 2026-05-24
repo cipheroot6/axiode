@@ -90,7 +90,7 @@ function SignupForm() {
             Join Axiode
           </h1>
           <p className="text-base text-muted-foreground max-w-[300px] mx-auto">
-            Stop loosing billable hours
+            Stop losing billable hours
           </p>
         </div>
       </div>

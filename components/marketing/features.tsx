@@ -50,7 +50,7 @@ export function Features() {
   return (
     <section
       id="features"
-      className="relative border-t border-white/[0.04] px-6 py-24"
+      className="relative overflow-hidden border-t border-white/[0.04] px-6 py-24"
     >
       <div className="pointer-events-none absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.015] blur-[120px]" />

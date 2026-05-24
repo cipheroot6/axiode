@@ -1,6 +1,6 @@
 export function DashboardPreview() {
   return (
-    <section className="relative px-6 py-24">
+    <section className="relative overflow-hidden px-6 py-24">
       {/* Background glow */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.02] blur-[100px]" />
 

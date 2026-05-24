@@ -64,7 +64,7 @@ export function PricingPreview() {
   return (
     <section
       id="pricing"
-      className="relative border-t border-white/[0.04] px-6 py-24"
+      className="relative overflow-hidden border-t border-white/[0.04] px-6 py-24"
     >
       <div className="pointer-events-none absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
@@ -133,7 +133,7 @@ export function PricingPreview() {
           ))}
         </div>
 
-        <div className="mt-8 flex items-center justify-center gap-2 text-sm text-white/25">
+        <div className="mt-8 flex flex-col items-center justify-center gap-2 text-sm text-white/25 sm:flex-row">
           <span>Need a full feature comparison?</span>
           <Link
             href="/pricing"

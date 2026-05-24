@@ -27,9 +27,9 @@ export function Footer() {
   return (
     <footer className="border-t border-white/[0.04] px-6 py-16">
       <div className="mx-auto max-w-5xl">
-        <div className="mb-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-12 grid grid-cols-2 gap-8 sm:grid-cols-2 lg:grid-cols-4 sm:gap-10">
           {/* Brand */}
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <Link
               href="/"
               className="mb-4 flex items-center gap-2 text-base font-bold text-white"
@@ -74,10 +74,10 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/[0.04] pt-8 sm:flex-row">
-          <p className="text-xs text-white/20">
+          <p className="text-center text-xs text-white/20 sm:text-left">
             © {new Date().getFullYear()} Axiode. All rights reserved.
           </p>
-          <p className="text-xs text-white/15">
+          <p className="text-center text-xs text-white/15 sm:text-right">
             Built for agencies that value what they build.
           </p>
         </div>
