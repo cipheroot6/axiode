@@ -18,18 +18,28 @@ export default async function SettingsPage() {
   const userId = session.user.id
   if (!userId) redirect("/login")
 
-  const [dbUser] = await db
-    .select({
-      name: users.name,
-      email: users.email,
-      image: users.image,
-      oauthImage: users.oauthImage,
-      password: users.password,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1)
+  const [userResult, membership, userApiKeys] = await Promise.all([
+    db
+      .select({
+        name: users.name,
+        email: users.email,
+        image: users.image,
+        oauthImage: users.oauthImage,
+        password: users.password,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+    db.query.workspaceMembers.findFirst({
+      where: eq(workspaceMembers.userId, userId),
+    }),
+    db.query.apiKeys.findMany({
+      where: eq(apiKeys.userId, userId),
+      orderBy: [desc(apiKeys.createdAt)],
+    }),
+  ])
 
+  const dbUser = userResult[0]
 
   const profileUser = dbUser || {
     name: session.user.name ?? null,
@@ -38,15 +48,7 @@ export default async function SettingsPage() {
     oauthImage: null,
   }
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, userId),
-  })
   if (!membership) redirect("/onboarding")
-
-  const userApiKeys = await db.query.apiKeys.findMany({
-    where: eq(apiKeys.userId, userId),
-    orderBy: [desc(apiKeys.createdAt)],
-  })
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(workspaces.id, membership.workspaceId),

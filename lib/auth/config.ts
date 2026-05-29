@@ -1,4 +1,6 @@
 import NextAuth from "next-auth"
+import type { Session } from "next-auth"
+import type { JWT } from "next-auth/jwt"
 import GitHub from "next-auth/providers/github"
 import Google from "next-auth/providers/google"
 import Credentials from "next-auth/providers/credentials"
@@ -10,6 +12,7 @@ import { eq, and } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { encrypt } from "./token-encryption"
 import { redis } from "@/lib/upstash/redis"
+import { cookies } from "next/headers"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: EncryptedDrizzleAdapter(db, {
@@ -71,7 +74,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, req }: any) {
+    async jwt({ token, user, req }: {
+      token: JWT & { id?: string }
+      user?: { id?: string }
+      req?: {
+        headers?: { get: (name: string) => string | null }
+        cookies?: { get: (name: string) => { value: string } | undefined }
+      }
+    }) {
       if (user) {
         token.id = user.id
       }
@@ -79,15 +89,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const userId = (token.id as string) || (token.sub as string)
       
       if (userId) {
-        // Fetch fresh name and image to keep session in sync with DB changes
-        const [dbUser] = await db
-          .select({ name: users.name, image: users.image })
-          .from(users)
-          .where(eq(users.id, userId))
-          .limit(1)
-        if (dbUser) {
-          token.name = dbUser.name
-          token.picture = dbUser.image
+        // Fetch fresh name and image — cached in Redis (5 min TTL)
+        const profileCacheKey = `axiode:user:${userId}:profile`
+        let profile: { name: string | null; image: string | null } | null = null
+        try {
+          profile = await redis.get<{ name: string | null; image: string | null }>(profileCacheKey)
+        } catch (err) {
+          console.error("Failed to read profile from Redis:", err)
+        }
+
+        if (!profile) {
+          const [dbUser] = await db
+            .select({ name: users.name, image: users.image })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1)
+          if (dbUser) {
+            profile = dbUser
+            try {
+              await redis.set(profileCacheKey, profile, { ex: 300 })
+            } catch (err) {
+              console.error("Failed to write profile to Redis:", err)
+            }
+          }
+        }
+
+        if (profile) {
+          token.name = profile.name
+          token.picture = profile.image
         }
 
         let activeWorkspaceId: string | null | undefined = null
@@ -138,15 +167,56 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return token
     },
-    async session({ session, token }) {
+    async session({ session, token }: { session: Session; token: JWT }) {
       const userId = (token?.id as string) || (token?.sub as string)
       if (userId) {
         session.user.id = userId
         session.user.name = token.name as string | null
         session.user.image = token.picture as string | null
-      }
-      if (token?.role !== undefined) {
-        session.user.role = token.role as string | null
+
+        // Fetch fresh role dynamically from Redis/DB instead of trusting JWE token.role
+        let activeWorkspaceId: string | null = null
+        try {
+          const cookieStore = await cookies()
+          activeWorkspaceId = cookieStore.get("active_workspace_id")?.value ?? null
+        } catch {
+          // cookies() can fail in static generation or non-request contexts
+        }
+
+        const cacheKey = activeWorkspaceId
+          ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
+          : `axiode:user:${userId}:active-role`
+
+        let role: string | null = null
+        try {
+          role = await redis.get<string>(cacheKey)
+        } catch (err) {
+          console.error("Failed to read role from Redis in session callback:", err)
+        }
+
+        if (role === null) {
+          let membership
+          if (activeWorkspaceId) {
+            membership = await db.query.workspaceMembers.findFirst({
+              where: and(
+                eq(workspaceMembers.userId, userId),
+                eq(workspaceMembers.workspaceId, activeWorkspaceId)
+              ),
+            })
+          }
+          if (!membership) {
+            membership = await db.query.workspaceMembers.findFirst({
+              where: eq(workspaceMembers.userId, userId),
+            })
+          }
+          role = membership?.role ?? null
+          try {
+            await redis.set(cacheKey, role, { ex: 3600 })
+          } catch (err) {
+            console.error("Failed to write role to Redis in session callback:", err)
+          }
+        }
+        session.user.role = role
       }
       return session
     },
@@ -169,10 +239,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 disconnected: false,
               },
             })
-        } catch (e: any) {
+        } catch (e: unknown) {
           // This will throw a foreign key error for brand new users because NextAuth fires signIn
           // before inserting the user into the database. We can safely swallow this error.
-          console.error("Failed to insert github connection during signIn (expected for new users):", e.message)
+          console.error("Failed to insert github connection during signIn (expected for new users):", (e as Error).message)
         }
       }
 
@@ -183,8 +253,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .update(users)
             .set({ oauthImage: user.image })
             .where(eq(users.id, user.id))
-        } catch (e: any) {
-          console.error("Failed to update user profile picture during signIn:", e.message)
+        } catch (e: unknown) {
+          console.error("Failed to update user profile picture during signIn:", (e as Error).message)
         }
       }
 

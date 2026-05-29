@@ -90,6 +90,7 @@ export default async function ProjectDetailPage({
               <Link
                 key={dev.userId}
                 href={`/team/${dev.userId}`}
+                prefetch={false}
                 className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-white/[0.02]"
               >
                 <div className="flex-1 min-w-0">

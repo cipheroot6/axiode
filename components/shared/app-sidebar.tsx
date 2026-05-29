@@ -86,6 +86,7 @@ function SidebarNav({ currentPath, onItemClick, role }: { currentPath: string; o
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             onClick={onItemClick}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:outline-none focus-visible:ring-0",
@@ -174,14 +175,14 @@ function WorkspaceSwitcher({
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 border border-primary/20 text-primary shrink-0">
-            <Building2 className="size-4 animate-pulse text-primary" />
+            <Building2 className="size-4 text-primary" />
           </div>
           <div className="flex flex-col items-start min-w-0">
             <span className="text-sm font-semibold text-sidebar-foreground truncate w-full">
               {activeWorkspace?.name ?? "Axiode"}
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 truncate w-full">
-              {activeWorkspace?.slug ? `axiode.dev/${activeWorkspace.slug}` : "Select workspace"}
+              {activeWorkspace?.slug ?? "Select workspace"}
             </span>
           </div>
         </div>
@@ -236,6 +237,7 @@ function WorkspaceSwitcher({
 
             <Link
               href="/onboarding"
+              prefetch={false}
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-sidebar-foreground/75 hover:bg-white/[0.04] hover:text-white transition-colors duration-150 w-full"
             >

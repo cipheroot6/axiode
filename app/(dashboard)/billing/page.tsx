@@ -2,11 +2,12 @@ import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers, workspaces } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import { PLANS } from "@/lib/constants"
 import type { Plan } from "@/types"
 import { formatDate } from "@/lib/utils"
 import { BillingOverview, SubscriptionPlans } from "@/components/billing"
+import { cookies } from "next/headers"
 
 const PLAN_KEYS: Plan[] = ["basic", "growth", "scale", "enterprise"]
 
@@ -17,9 +18,25 @@ export default async function BillingPage() {
   const userId = session.user.id
   if (!userId) redirect("/login")
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, userId),
-  })
+  const cookieStore = await cookies()
+  const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
+
+  let membership
+  if (activeWorkspaceId) {
+    membership = await db.query.workspaceMembers.findFirst({
+      where: and(
+        eq(workspaceMembers.userId, userId),
+        eq(workspaceMembers.workspaceId, activeWorkspaceId)
+      ),
+    })
+  }
+
+  if (!membership) {
+    membership = await db.query.workspaceMembers.findFirst({
+      where: eq(workspaceMembers.userId, userId),
+    })
+  }
+
   if (!membership) redirect("/onboarding")
   if (membership.role !== "primary_owner") redirect("/dashboard")
 

@@ -8,7 +8,9 @@ import { subDays, subMinutes } from "date-fns"
 // Returns all workspace members with their hours this week and top language
 export async function getTeamOverview(workspaceId: string) {
   const since = subDays(new Date(), 7)
+  const recentThreshold = subDays(new Date(), 1)
 
+  // 1. Get all members (1 query)
   const members = await db
     .select({
       userId: workspaceMembers.userId,
@@ -22,62 +24,80 @@ export async function getTeamOverview(workspaceId: string) {
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(eq(workspaceMembers.workspaceId, workspaceId))
 
-  // For each member, get their weekly hours and top language
-  const memberStats = await Promise.all(
-    members.map(async (member) => {
-      const [stats] = await db
-        .select({
-          totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-          sessionCount: sql<number>`COUNT(*)`,
-        })
-        .from(codingSessions)
-        .where(
-          and(
-            eq(codingSessions.userId, member.userId),
-            eq(codingSessions.workspaceId, workspaceId),
-            gte(codingSessions.startedAt, since)
-          )
-        )
+  if (members.length === 0) return []
 
-      const [topLang] = await db
-        .select({
-          language: codingSessions.language,
-          total: sql<number>`SUM(${codingSessions.durationSeconds})`,
-        })
-        .from(codingSessions)
-        .where(
-          and(
-            eq(codingSessions.userId, member.userId),
-            eq(codingSessions.workspaceId, workspaceId),
-            gte(codingSessions.startedAt, since)
-          )
-        )
-        .groupBy(codingSessions.language)
-        .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`)
-        .limit(1)
+  const memberIds = members.map((m) => m.userId)
 
-      // "Active" = has logged a session in the last 24h
-      const [recent] = await db
-        .select({ id: codingSessions.id })
-        .from(codingSessions)
-        .where(
-          and(
-            eq(codingSessions.userId, member.userId),
-            eq(codingSessions.workspaceId, workspaceId),
-            gte(codingSessions.startedAt, subDays(new Date(), 1))
-          )
-        )
-        .limit(1)
-
-      return {
-        ...member,
-        totalSeconds: Number(stats?.totalSeconds ?? 0),
-        sessionCount: Number(stats?.sessionCount ?? 0),
-        topLanguage: topLang?.language ?? null,
-        isActive: !!recent,
-      }
+  // 2. Batch: stats per member (1 query instead of N)
+  const statsRows = await db
+    .select({
+      userId: codingSessions.userId,
+      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+      sessionCount: sql<number>`COUNT(*)`,
     })
-  )
+    .from(codingSessions)
+    .where(
+      and(
+        inArray(codingSessions.userId, memberIds),
+        eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+    .groupBy(codingSessions.userId)
+
+  const statsMap = new Map(statsRows.map((r) => [r.userId, r]))
+
+  // 3. Batch: top language per member using DISTINCT ON (1 query instead of N)
+  const langRows = await db
+    .select({
+      userId: codingSessions.userId,
+      language: codingSessions.language,
+      total: sql<number>`SUM(${codingSessions.durationSeconds})`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        inArray(codingSessions.userId, memberIds),
+        eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+    .groupBy(codingSessions.userId, codingSessions.language)
+    .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`)
+
+  // Pick top language per user from the sorted results
+  const langMap = new Map<string, string | null>()
+  for (const row of langRows) {
+    if (!langMap.has(row.userId)) {
+      langMap.set(row.userId, row.language)
+    }
+  }
+
+  // 4. Batch: active in last 24h (1 query instead of N)
+  const activeRows = await db
+    .selectDistinct({ userId: codingSessions.userId })
+    .from(codingSessions)
+    .where(
+      and(
+        inArray(codingSessions.userId, memberIds),
+        eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, recentThreshold)
+      )
+    )
+
+  const activeSet = new Set(activeRows.map((r) => r.userId))
+
+  // Merge results
+  const memberStats = members.map((member) => {
+    const stats = statsMap.get(member.userId)
+    return {
+      ...member,
+      totalSeconds: Number(stats?.totalSeconds ?? 0),
+      sessionCount: Number(stats?.sessionCount ?? 0),
+      topLanguage: langMap.get(member.userId) ?? null,
+      isActive: activeSet.has(member.userId),
+    }
+  })
 
   // Sort: active first, then by hours desc
   return memberStats.sort((a, b) => {
@@ -112,65 +132,67 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
 
   if (!member) return null
 
-  const heatmap = await db
-    .select({
-      date: sql<string>`DATE(started_at)`,
-      totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
+  const [heatmap, languages, projects, recentSessions] = await Promise.all([
+    db
+      .select({
+        date: sql<string>`DATE(started_at)`,
+        totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(sql`DATE(started_at)`)
-    .orderBy(sql`DATE(started_at)`)
+      .groupBy(sql`DATE(started_at)`)
+      .orderBy(sql`DATE(started_at)`),
 
-  const languages = await db
-    .select({
-      language: codingSessions.language,
-      totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
+    db
+      .select({
+        language: codingSessions.language,
+        totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(codingSessions.language)
-    .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`)
+      .groupBy(codingSessions.language)
+      .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`),
 
-  const projects = await db
-    .select({
-      project: codingSessions.project,
-      totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
+    db
+      .select({
+        project: codingSessions.project,
+        totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(codingSessions.project)
-    .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`)
+      .groupBy(codingSessions.project)
+      .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`),
 
-  const recentSessions = await db
-    .select()
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        eq(codingSessions.workspaceId, workspaceId)
+    db
+      .select()
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          eq(codingSessions.workspaceId, workspaceId)
+        )
       )
-    )
-    .orderBy(desc(codingSessions.startedAt))
-    .limit(20)
+      .orderBy(desc(codingSessions.startedAt))
+      .limit(20),
+  ])
 
   return {
     member,
@@ -317,69 +339,75 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   const since = subDays(new Date(), 7)
   const MICRO_THRESHOLD = 15 * 60 // 15 minutes in seconds
 
-  const [totals] = await db
-    .select({
-      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      sessionCount: sql<number>`COUNT(*)`,
-      activeDevs: sql<number>`COUNT(DISTINCT ${codingSessions.userId})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
-      )
-    )
-
-  const [microStats] = await db
-    .select({
-      count: sql<number>`COUNT(*)`,
-      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since),
-        lt(codingSessions.durationSeconds, MICRO_THRESHOLD),
-        sql`${codingSessions.durationSeconds} > 0`
-      )
-    )
-
-  const [offHoursStats] = await db
-    .select({
-      count: sql<number>`COUNT(*)`,
-      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since),
-        sql`(
-          EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) IN (0, 6)
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) < 9
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) >= 17
-        )`
-      )
-    )
-
-  // Week-over-week comparison — same window last week
   const lastWeekSince = subDays(new Date(), 14)
   const lastWeekUntil = subDays(new Date(), 7)
 
-  const [lastWeekTotals] = await db
-    .select({
-      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, lastWeekSince),
-        lt(codingSessions.startedAt, lastWeekUntil)
-      )
-    )
+  const [totalsResult, microResult, offHoursResult, lastWeekResult] = await Promise.all([
+    db
+      .select({
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+        sessionCount: sql<number>`COUNT(*)`,
+        activeDevs: sql<number>`COUNT(DISTINCT ${codingSessions.userId})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
+      ),
+
+    db
+      .select({
+        count: sql<number>`COUNT(*)`,
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since),
+          lt(codingSessions.durationSeconds, MICRO_THRESHOLD),
+          sql`${codingSessions.durationSeconds} > 0`
+        )
+      ),
+
+    db
+      .select({
+        count: sql<number>`COUNT(*)`,
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since),
+          sql`(
+            EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) IN (0, 6)
+            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) < 9
+            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) >= 17
+          )`
+        )
+      ),
+
+    db
+      .select({
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, lastWeekSince),
+          lt(codingSessions.startedAt, lastWeekUntil)
+        )
+      ),
+  ])
+
+  const totals = totalsResult[0]
+  const microStats = microResult[0]
+  const offHoursStats = offHoursResult[0]
+  const lastWeekTotals = lastWeekResult[0]
 
   const thisWeek = Number(totals?.totalSeconds ?? 0)
   const lastWeek = Number(lastWeekTotals?.totalSeconds ?? 0)

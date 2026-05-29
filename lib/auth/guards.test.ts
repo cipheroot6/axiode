@@ -120,3 +120,36 @@ test("invalidateWorkspaceMemberCache - deletes the correct cache key", async () 
   const cachedVal = await redis.get(cacheKey)
   assert.strictEqual(cachedVal, null)
 })
+
+test("invalidateWorkspaceMemberCache - retries on Redis deletion failure", async () => {
+  redisMock.clear()
+  const workspaceId = "7a7522f1-628b-4a5f-a39c-29ea02674391"
+  const userId = "user-123"
+  const cacheKey = `axiode:workspace:${workspaceId}:user:${userId}:membership`
+
+  await redis.set(cacheKey, { id: "membership-123", role: "developer" })
+
+  // Mock redis.del to fail twice and succeed on the third attempt
+  const originalDel = redis.del
+  let failCount = 0
+  redis.del = async function (key: string): Promise<number> {
+    if (key === cacheKey && failCount < 2) {
+      failCount++
+      throw new Error("Redis connection failure")
+    }
+    return originalDel.call(this, key)
+  }
+
+  try {
+    // Call invalidation (which should trigger retries and eventually succeed)
+    await invalidateWorkspaceMemberCache(workspaceId, userId)
+
+    // Verify key has been removed after retries
+    const cachedVal = await redis.get(cacheKey)
+    assert.strictEqual(cachedVal, null)
+    assert.strictEqual(failCount, 2) // Confirms it retried twice
+  } finally {
+    // Restore original del method
+    redis.del = originalDel
+  }
+})

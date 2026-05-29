@@ -91,28 +91,25 @@ export const acceptInvite = safeAction(async (token: string) => {
 
   let alreadyMember = false;
   
-  await db.transaction(async (tx) => {
-    // 1. Lock workspace for update
-    const [lockedWorkspace] = await tx
-      .select()
-      .from(workspaces)
-      .where(eq(workspaces.id, invite.workspaceId))
-      .for("update")
+  // 1. Fetch workspace to check active plan
+  const [lockedWorkspace] = await db
+    .select()
+    .from(workspaces)
+    .where(eq(workspaces.id, invite.workspaceId))
+    .limit(1)
 
-    if (!lockedWorkspace) throw new NotFoundError("Workspace not found")
+  if (!lockedWorkspace) throw new NotFoundError("Workspace not found")
 
-    const existingMember = await tx.query.workspaceMembers.findFirst({
-      where: and(
-        eq(workspaceMembers.workspaceId, invite.workspaceId),
-        eq(workspaceMembers.userId, session.user.id)
-      ),
-    })
-    if (existingMember) {
-      alreadyMember = true
-      return
-    }
-
-    const [{ value: memberCount }] = await tx
+  const existingMember = await db.query.workspaceMembers.findFirst({
+    where: and(
+      eq(workspaceMembers.workspaceId, invite.workspaceId),
+      eq(workspaceMembers.userId, session.user.id)
+    ),
+  })
+  if (existingMember) {
+    alreadyMember = true
+  } else {
+    const [{ value: memberCount }] = await db
       .select({ value: count() })
       .from(workspaceMembers)
       .where(eq(workspaceMembers.workspaceId, invite.workspaceId))
@@ -122,13 +119,13 @@ export const acceptInvite = safeAction(async (token: string) => {
       throw new ConflictError("Workspace is at maximum capacity.")
     }
 
-    await tx.insert(workspaceMembers).values({
+    await db.insert(workspaceMembers).values({
       workspaceId: invite.workspaceId,
       userId: session.user.id,
       role: invite.role,
     })
-    await tx.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
-  })
+    await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
+  }
 
   if (alreadyMember) {
     return { alreadyMember: true, workspaceId: invite.workspaceId }

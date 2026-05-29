@@ -8,6 +8,7 @@ import {
   boolean,
   primaryKey,
   uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core"
 import { relations } from "drizzle-orm"
 
@@ -160,7 +161,13 @@ export const codingSessions = pgTable("coding_sessions", {
   cursorPos: integer("cursor_pos"),
   linesInFile: integer("lines_in_file"),
   isWrite: boolean("is_write").default(false).notNull(),
-})
+},
+(table) => [
+  index("coding_sessions_user_started_idx").on(table.userId, table.startedAt),
+  index("coding_sessions_workspace_started_idx").on(table.workspaceId, table.startedAt),
+  index("coding_sessions_user_source_ended_idx").on(table.userId, table.source, table.endedAt),
+  index("coding_sessions_workspace_ended_idx").on(table.workspaceId, table.endedAt),
+])
 
 // ── API Keys (VS Code extension auth) ───────────────────────────────────────
 // The key itself is stored as a SHA-256 hash. The raw key is only shown once on creation.

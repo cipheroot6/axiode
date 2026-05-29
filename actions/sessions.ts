@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError, ForbiddenError, NotFoundError } from "@/lib/errors"
+import { rateLimitByKey } from "@/lib/rate-limit"
 
 export const createCodingSession = safeAction(async (data: unknown) => {
   const parsed = createSessionSchema.safeParse(data)
@@ -22,6 +23,9 @@ export const createCodingSession = safeAction(async (data: unknown) => {
   if (!guard.success) throw new ForbiddenError(guard.error)
   
   const userId = guard.data.userId
+
+  // Rate limit manual session creation: max 10 per minute per user
+  await rateLimitByKey(`action:createSession:${userId}`, 10, 60)
 
   const [newSession] = await db
     .insert(codingSessions)

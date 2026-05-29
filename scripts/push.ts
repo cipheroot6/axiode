@@ -22,8 +22,10 @@ async function main() {
   const dbTables = await db.execute(
     sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`
   )
-  const rows = Array.isArray(dbTables) ? dbTables : (dbTables as any).rows ?? []
-  const existing = new Set(rows.map((r: any) => r.table_name))
+  const rows = Array.isArray(dbTables)
+    ? (dbTables as unknown as Array<{ table_name: string }>)
+    : (dbTables as unknown as { rows: Array<{ table_name: string }> }).rows ?? []
+  const existing = new Set(rows.map((r) => r.table_name))
   const expected = [
     "users", "accounts", "sessions", "verification_tokens",
     "workspaces", "workspace_members", "workspace_invites",

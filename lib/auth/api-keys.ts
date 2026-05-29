@@ -46,7 +46,26 @@ export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
   // 1. Try checking the cache
   try {
     const cached = await redis.get<ApiKey>(cacheKey)
-    if (cached) return cached
+    if (cached) {
+      const now = new Date()
+      if (!cached.lastUsedAt || now.getTime() - new Date(cached.lastUsedAt).getTime() > 5 * 60 * 1000) {
+        after(async () => {
+          try {
+            await db
+              .update(apiKeys)
+              .set({ lastUsedAt: now })
+              .where(eq(apiKeys.id, cached.id))
+            
+            // Update cached record with new timestamp
+            cached.lastUsedAt = now
+            await redis.set(cacheKey, cached, { ex: 86400 })
+          } catch (err) {
+            console.error("Failed to update API key lastUsedAt in background:", err)
+          }
+        })
+      }
+      return cached
+    }
   } catch (err) {
     console.error("Failed to read API key cache, falling back to database:", err)
   }

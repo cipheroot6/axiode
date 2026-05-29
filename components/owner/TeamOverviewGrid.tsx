@@ -196,6 +196,7 @@ export function TeamOverviewGrid({
                 <TableCell>
                   <Link
                     href={`/team/${member.userId}`}
+                    prefetch={false}
                     className="flex items-center gap-3"
                   >
                     <Avatar className="size-8">

@@ -51,6 +51,7 @@ export async function getCodingStreak(userId: string): Promise<number> {
     .where(eq(codingSessions.userId, userId))
     .groupBy(sql`DATE(started_at)`)
     .orderBy(sql`DATE(started_at) DESC`)
+    .limit(365)
 
   if (sessions.length === 0) {
     return 0
@@ -263,53 +264,55 @@ export async function getAgentBreakdown(userId: string, days: number) {
 export async function getEditorActivity(userId: string, days: number) {
   const since = subDays(new Date(), days)
 
-  const pluginBreakdown = await db
-    .select({
-      plugin: codingSessions.plugin,
-      sessionCount: sql<number>`COUNT(*)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        gte(codingSessions.startedAt, since),
-        sql`${codingSessions.plugin} IS NOT NULL`
+  const [pluginBreakdown, entityTypeBreakdown, writeRatio] = await Promise.all([
+    db
+      .select({
+        plugin: codingSessions.plugin,
+        sessionCount: sql<number>`COUNT(*)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          gte(codingSessions.startedAt, since),
+          sql`${codingSessions.plugin} IS NOT NULL`
+        )
       )
-    )
-    .groupBy(codingSessions.plugin)
-    .orderBy(sql`COUNT(*) DESC`)
+      .groupBy(codingSessions.plugin)
+      .orderBy(sql`COUNT(*) DESC`),
 
-  const entityTypeBreakdown = await db
-    .select({
-      entityType: codingSessions.entityType,
-      sessionCount: sql<number>`COUNT(*)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        gte(codingSessions.startedAt, since),
-        sql`${codingSessions.entityType} IS NOT NULL`
+    db
+      .select({
+        entityType: codingSessions.entityType,
+        sessionCount: sql<number>`COUNT(*)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          gte(codingSessions.startedAt, since),
+          sql`${codingSessions.entityType} IS NOT NULL`
+        )
       )
-    )
-    .groupBy(codingSessions.entityType)
-    .orderBy(sql`COUNT(*) DESC`)
+      .groupBy(codingSessions.entityType)
+      .orderBy(sql`COUNT(*) DESC`),
 
-  const writeRatio = await db
-    .select({
-      date: sql<string>`DATE(ended_at)`,
-      writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
-      totalHeartbeats: sql<number>`COUNT(*)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.userId, userId),
-        gte(codingSessions.startedAt, since)
+    db
+      .select({
+        date: sql<string>`DATE(ended_at)`,
+        writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
+        totalHeartbeats: sql<number>`COUNT(*)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.userId, userId),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(sql`DATE(ended_at)`)
-    .orderBy(sql`DATE(ended_at)`)
+      .groupBy(sql`DATE(ended_at)`)
+      .orderBy(sql`DATE(ended_at)`),
+  ])
 
   return {
     pluginBreakdown: pluginBreakdown.map((r) => ({

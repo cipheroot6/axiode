@@ -65,6 +65,7 @@ export default async function ProjectsPage({
                 <Link
                   key={p.project}
                   href={`/projects/${p.projectSlug}?days=${days}`}
+                  prefetch={false}
                   className="flex items-center gap-6 px-6 py-4 transition-colors hover:bg-white/[0.02]"
                 >
                   <div className="flex-1 min-w-0">

@@ -1,0 +1,2 @@
+CREATE INDEX "coding_sessions_user_source_ended_idx" ON "coding_sessions" USING btree ("user_id","source","ended_at");--> statement-breakpoint
+CREATE INDEX "coding_sessions_workspace_ended_idx" ON "coding_sessions" USING btree ("workspace_id","ended_at");

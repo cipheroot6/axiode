@@ -149,7 +149,7 @@ export async function POST(
     }
 
     const rawHeartbeats = Array.isArray(body) ? body : [body]
-    const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as any).time - (b as any).time)
+    const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as { time: number }).time - (b as { time: number }).time)
     const heartbeats = sorted.map(normalizeHeartbeat)
 
     await Promise.all(heartbeats.map(hb => processHeartbeat(hb, apiKey.userId)))

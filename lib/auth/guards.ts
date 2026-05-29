@@ -1,12 +1,24 @@
 import { getSession } from "@/lib/auth/helpers"
 import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
-import { eq, and, inArray } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import { z } from "zod"
 import type { Role } from "@/types"
 import { redis } from "@/lib/upstash/redis"
 
 export type GuardResult<T> = { success: true; data: T } | { success: false; error: string }
+
+async function retryRedisDel(key: string, retries = 3, delayMs = 100): Promise<void> {
+  for (let i = 0; i < retries; i++) {
+    try {
+      await redis.del(key)
+      return
+    } catch (err) {
+      if (i === retries - 1) throw err
+      await new Promise((resolve) => setTimeout(resolve, delayMs * Math.pow(2, i)))
+    }
+  }
+}
 
 /**
  * Invalidates the cached workspace membership for a user.
@@ -16,16 +28,16 @@ export async function invalidateWorkspaceMemberCache(workspaceId: string, userId
   const roleCacheKey = `axiode:user:${userId}:active-role`
   const wsRoleCacheKey = `axiode:user:${userId}:workspace:${workspaceId}:role`
   const wsCacheKey = `axiode:user:${userId}:workspaceId`
-  try {
-    await Promise.all([
-      redis.del(cacheKey),
-      redis.del(roleCacheKey),
-      redis.del(wsRoleCacheKey),
-      redis.del(wsCacheKey),
-    ])
-  } catch (err) {
-    console.error("Failed to invalidate workspace member cache in Redis:", err)
-  }
+
+  const keys = [cacheKey, roleCacheKey, wsRoleCacheKey, wsCacheKey]
+
+  await Promise.all(
+    keys.map((key) =>
+      retryRedisDel(key).catch((err) => {
+        console.error(`Failed to invalidate key ${key} in Redis after retries:`, err)
+      })
+    )
+  )
 }
 
 /**
@@ -84,16 +96,10 @@ export async function requireWorkspaceRole(
 
   // 2. Cache Miss: Fetch from PostgreSQL database
   const membership = await db.query.workspaceMembers.findFirst({
-    where: allowedRoles && allowedRoles.length > 0
-      ? and(
-          eq(workspaceMembers.workspaceId, workspaceId),
-          eq(workspaceMembers.userId, userId),
-          inArray(workspaceMembers.role, allowedRoles)
-        )
-      : and(
-          eq(workspaceMembers.workspaceId, workspaceId),
-          eq(workspaceMembers.userId, userId)
-        ),
+    where: and(
+      eq(workspaceMembers.workspaceId, workspaceId),
+      eq(workspaceMembers.userId, userId)
+    ),
   })
 
   if (!membership) {
@@ -105,6 +111,12 @@ export async function requireWorkspaceRole(
     await redis.set(cacheKey, { id: membership.id, role: membership.role as Role }, { ex: 3600 })
   } catch (err) {
     console.error("Failed to set cached membership in Redis:", err)
+  }
+
+  // 4. Perform memory role authorization check
+  const hasAccess = !allowedRoles || allowedRoles.length === 0 || allowedRoles.includes(membership.role as Role)
+  if (!hasAccess) {
+    return { success: false, error: "Unauthorized or insufficient permissions" }
   }
 
   return {

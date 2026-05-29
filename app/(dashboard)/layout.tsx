@@ -41,9 +41,23 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect("/onboarding")
   }
 
-  const workspace = await db.query.workspaces.findFirst({
-    where: eq(workspaces.id, membership.workspaceId),
-  })
+  const [workspace, user, userWorkspaces] = await Promise.all([
+    db.query.workspaces.findFirst({
+      where: eq(workspaces.id, membership.workspaceId),
+    }),
+    db.query.users.findFirst({
+      where: eq(users.id, session.user.id),
+    }),
+    db
+      .select({
+        id: workspaces.id,
+        name: workspaces.name,
+        slug: workspaces.slug,
+      })
+      .from(workspaceMembers)
+      .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
+      .where(eq(workspaceMembers.userId, session.user.id)),
+  ])
 
   if (workspace && isTrialExpired(workspace.trialEndsAt, workspace.subscriptionStatus)) {
     const headersList = await headers()
@@ -52,22 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     return <LockoutScreen workspaceId={workspace.id} insights={insights} />
   }
 
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, session.user.id),
-  })
-
   const emailVerified = user?.emailVerified !== null
-
-  // Fetch all workspaces the user has membership in
-  const userWorkspaces = await db
-    .select({
-      id: workspaces.id,
-      name: workspaces.name,
-      slug: workspaces.slug,
-    })
-    .from(workspaceMembers)
-    .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
-    .where(eq(workspaceMembers.userId, session.user.id))
 
   return (
     <DashboardShell
