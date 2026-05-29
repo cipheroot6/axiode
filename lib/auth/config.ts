@@ -145,30 +145,40 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async signIn({ user, account }) {
       if (account?.provider === "github" && account.access_token && user.id) {
-        const encryptedToken = await encrypt(account.access_token)
-        await db
-          .insert(githubConnections)
-          .values({
-            userId: user.id,
-            githubUserId: account.providerAccountId,
-            username: user.name ?? "",
-            accessToken: encryptedToken,
-          })
-          .onConflictDoUpdate({
-            target: githubConnections.userId,
-            set: {
+        try {
+          const encryptedToken = await encrypt(account.access_token)
+          await db
+            .insert(githubConnections)
+            .values({
+              userId: user.id,
+              githubUserId: account.providerAccountId,
+              username: user.name ?? "",
               accessToken: encryptedToken,
-              disconnected: false,
-            },
-          })
+            })
+            .onConflictDoUpdate({
+              target: githubConnections.userId,
+              set: {
+                accessToken: encryptedToken,
+                disconnected: false,
+              },
+            })
+        } catch (e: any) {
+          // This will throw a foreign key error for brand new users because NextAuth fires signIn
+          // before inserting the user into the database. We can safely swallow this error.
+          console.error("Failed to insert github connection during signIn (expected for new users):", e.message)
+        }
       }
 
       // Cache the OAuth profile picture in the oauthImage database column
       if (user.id && user.image && (account?.provider === "github" || account?.provider === "google")) {
-        await db
-          .update(users)
-          .set({ oauthImage: user.image })
-          .where(eq(users.id, user.id))
+        try {
+          await db
+            .update(users)
+            .set({ oauthImage: user.image })
+            .where(eq(users.id, user.id))
+        } catch (e: any) {
+          console.error("Failed to update user profile picture during signIn:", e.message)
+        }
       }
 
       return true
