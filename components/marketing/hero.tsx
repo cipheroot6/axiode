@@ -164,6 +164,7 @@ export function Hero() {
 
           <Link
             href="/signup"
+            prefetch={false}
             className="group mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-white text-sm font-bold text-black transition-all hover:bg-white/90"
           >
             Start your 7-day free trial

@@ -21,6 +21,7 @@ export function CTASection() {
         <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
           <Link
             href="/signup"
+            prefetch={false}
             className="group inline-flex h-12 items-center gap-2 rounded-xl bg-white px-8 text-sm font-bold text-black transition-all hover:bg-white/90 hover:shadow-[0_0_40px_rgba(255,255,255,0.1)]"
           >
             Start your 7-day free trial
@@ -28,6 +29,7 @@ export function CTASection() {
           </Link>
           <Link
             href="/pricing"
+            prefetch={false}
             className="inline-flex h-12 items-center rounded-xl border border-white/[0.08] px-8 text-sm font-semibold text-white/60 transition-all hover:border-white/[0.16] hover:text-white"
           >
             View pricing

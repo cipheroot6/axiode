@@ -60,12 +60,14 @@ export function Navbar() {
         <div className="flex items-center gap-4">
           <Link
             href="/login"
+            prefetch={false}
             className="text-sm text-white/50 transition-colors hover:text-white"
           >
             Sign in
           </Link>
           <Link
             href="/signup"
+            prefetch={false}
             className="inline-flex h-9 items-center rounded-lg bg-white px-5 text-sm font-semibold text-black transition-all hover:bg-white/90"
           >
             Start free trial

@@ -68,12 +68,14 @@ export default function PricingPage() {
           <nav className="flex items-center gap-6">
             <Link
               href="/login"
+              prefetch={false}
               className="text-sm text-muted-foreground transition-colors hover:text-white"
             >
               Sign in
             </Link>
             <Link
               href="/signup"
+              prefetch={false}
               className="inline-flex h-8 items-center rounded-lg bg-white px-4 text-xs font-semibold text-black transition-all hover:bg-white/90"
             >
               Get Started
@@ -142,6 +144,7 @@ export default function PricingPage() {
               </ul>
               <Link
                 href="/signup"
+                prefetch={false}
                 className={`inline-flex h-10 items-center justify-center rounded-lg text-sm font-semibold transition-all ${
                   plan.popular
                     ? "bg-white text-black hover:bg-white/90"
@@ -215,6 +218,7 @@ export default function PricingPage() {
           <div className="mt-8">
             <Link
               href="/signup"
+              prefetch={false}
               className="inline-flex h-11 items-center rounded-xl bg-white px-8 text-sm font-bold text-black transition-all hover:bg-white/90"
             >
               Get started free

@@ -60,6 +60,7 @@ export function Footer() {
                   <li key={item.label}>
                     <Link
                       href={item.href}
+                      prefetch={item.href.startsWith("#") || ("external" in item && item.external) ? undefined : false}
                       target={"external" in item && item.external ? "_blank" : undefined}
                       rel={"external" in item && item.external ? "noopener noreferrer" : undefined}
                       className="text-sm text-white/40 transition-colors hover:text-white"

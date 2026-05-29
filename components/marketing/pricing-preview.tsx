@@ -121,6 +121,7 @@ export function PricingPreview() {
 
               <Link
                 href="/signup"
+                prefetch={false}
                 className={`flex h-9 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
                   plan.popular
                     ? "bg-white text-black hover:bg-white/90"
@@ -137,6 +138,7 @@ export function PricingPreview() {
           <span>Need a full feature comparison?</span>
           <Link
             href="/pricing"
+            prefetch={false}
             className="inline-flex items-center gap-1 text-white/40 transition hover:text-white"
           >
             View pricing page
