@@ -193,6 +193,7 @@ function LoginForm() {
             <span className="block mt-1">
               <Link
                 href={signupHref}
+                prefetch={false}
                 className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
               >
                 Create one for free
@@ -202,6 +203,7 @@ function LoginForm() {
           <div className="text-center pt-2">
             <Link
               href="/forgot-password"
+              prefetch={false}
               className="relative z-50 text-[11px] uppercase tracking-widest text-muted-foreground hover:text-primary transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/20 cursor-pointer"
             >
               Forgot password?

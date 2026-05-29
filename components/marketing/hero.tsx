@@ -8,11 +8,22 @@ export function Hero() {
   const [devs, setDevs] = useState("");
   const [rate, setRate] = useState("");
 
-  const leak =
+  const parsedDevs = parseFloat(devs) || 0;
+  const parsedRate = parseFloat(rate) || 0;
+
+  const weeklyPerDevFormatted =
     devs && rate
-      ? Math.round(
-          parseFloat(devs) * parseFloat(rate) * 2000 * 0.33
-        ).toLocaleString("en-US")
+      ? Math.round(parsedRate * 13.2).toLocaleString("en-US")
+      : null;
+
+  const annualPerDevFormatted =
+    devs && rate
+      ? Math.round(parsedRate * 660).toLocaleString("en-US")
+      : null;
+
+  const totalAnnualFormatted =
+    devs && rate
+      ? Math.round(parsedDevs * parsedRate * 2000 * 0.33).toLocaleString("en-US")
       : null;
 
   return (
@@ -58,7 +69,7 @@ export function Hero() {
                 placeholder="e.g. 12"
                 value={devs}
                 onChange={(e) => setDevs(e.target.value)}
-                className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/20 outline-none transition focus:border-white/20 focus:bg-white/[0.06]"
+                className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/20 outline-none transition focus:border-white/20 focus:bg-white/[0.06] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
             <div>
@@ -71,37 +82,84 @@ export function Hero() {
                 placeholder="e.g. 150"
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
-                className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/20 outline-none transition focus:border-white/20 focus:bg-white/[0.06]"
+                className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder-white/20 outline-none transition focus:border-white/20 focus:bg-white/[0.06] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           </div>
 
           <div
-            className={`mt-4 rounded-lg border px-4 py-3 transition-all duration-300 ${
-              leak
-                ? "border-white/[0.12] bg-white/[0.04]"
-                : "border-white/[0.04] bg-white/[0.02]"
+            className={`mt-4 rounded-xl border p-4 transition-all duration-300 ${
+              totalAnnualFormatted
+                ? "border-white/[0.12] bg-white/[0.03]"
+                : "border-white/[0.04] bg-white/[0.01]"
             }`}
           >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs text-white/30">
-                  Estimated annual revenue leak
+            {!totalAnnualFormatted ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center">
+                <p className="text-sm text-white/40">
+                  Enter team size and billing rate to see the breakdown
                 </p>
-                <p className="mt-0.5 text-[10px] text-white/20">
+                <p className="mt-1 text-[10px] text-white/20">
                   Based on 33% industry-average untracked rate · AffinityLive / Accelo research
                 </p>
               </div>
-              <div className="shrink-0 text-right">
-                {leak ? (
-                  <p className="whitespace-nowrap text-2xl font-extrabold text-white">
-                    ${leak}
-                  </p>
-                ) : (
-                  <p className="whitespace-nowrap text-xl font-bold text-white/15">$—</p>
-                )}
+            ) : (
+              <div className="space-y-4">
+                {/* Step 1 */}
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white/80">
+                      Weekly leak per developer
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/40">
+                      13.2 billable hours go untracked every week
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-base font-bold text-white/90">
+                      ${weeklyPerDevFormatted}
+                      <span className="text-[10px] font-normal text-white/40">/wk</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 2 */}
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white/80">
+                      Annual leak per developer
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/40">
+                      660 billable hours go untracked every year
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-base font-bold text-white/90">
+                      ${annualPerDevFormatted}
+                      <span className="text-[10px] font-normal text-white/40">/yr</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 3 */}
+                <div className="flex items-center justify-between bg-white/[0.02] -mx-4 -mb-4 rounded-b-xl border-t border-white/[0.08] p-4">
+                  <div>
+                    <p className="text-xs font-bold text-white">
+                      Full team annual leak
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/40">
+                      For your team of {devs} developers
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-black text-rose-400">
+                      ${totalAnnualFormatted}
+                      <span className="text-xs font-normal text-white/40">/yr</span>
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <Link

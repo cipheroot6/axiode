@@ -32,14 +32,23 @@ export function BillingInsightsDashboard({
   const totalHours = totalHighRiskSeconds / 3600
   const potentialRevenue = totalHours * hourlyRate
 
+  const formatCurrency = (val: number) => {
+    return val.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
+    <div className="space-y-6">
+      <div className="flex items-center gap-2">
         <label
           htmlFor="hourly-rate"
-          className="text-sm text-muted-foreground whitespace-nowrap"
+          className="text-xs font-semibold text-white/50 tracking-wider uppercase whitespace-nowrap"
         >
-          Team hourly rate ($):
+          Team hourly rate ($)
         </label>
         <Input
           id="hourly-rate"
@@ -50,37 +59,49 @@ export function BillingInsightsDashboard({
             const val = parseInt(e.target.value, 10)
             if (!isNaN(val) && val > 0) setHourlyRate(val)
           }}
-          className="w-24"
+          className="h-7 w-16 text-center rounded-md border border-white/[0.08] bg-white/[0.04] px-2 text-xs font-semibold text-white placeholder-white/20 outline-none transition focus:border-white/20 focus:bg-white/[0.06] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
-        <span className="text-xs text-muted-foreground">
-          Stored locally — never sent to server
-        </span>
       </div>
 
-      <div className="space-y-2 text-base text-muted-foreground">
-        {mounted ? (
-          totalHighRiskSeconds > 0 ? (
-            <>
-              <p>
-                At an average rate of{" "}
-                <span className="font-semibold text-white">${hourlyRate}/hr</span>,
-                the <span className="font-semibold text-white">{totalHours.toFixed(1)} unbilled hours</span> represent{" "}
-                <span className="font-semibold text-primary">${potentialRevenue.toFixed(2)}</span>{" "}
-                in potential recovered revenue this week.
+      {mounted ? (
+        totalHighRiskSeconds > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {/* Weekly Recovery Card */}
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-5 backdrop-blur-sm">
+              <p className="text-xs font-semibold text-white/40 tracking-wider uppercase">
+                Weekly Recovery Potential
               </p>
-              <p className="text-sm text-muted-foreground/80">
-                Projected annually, this represents{" "}
-                <span className="font-semibold text-primary">${(potentialRevenue * 52).toFixed(2)}</span>{" "}
-                in potential recovered revenue.
+              <p className="mt-2 text-3xl font-black text-emerald-400">
+                {formatCurrency(potentialRevenue)}
               </p>
-            </>
-          ) : (
-            <span>Start using to get analysis.</span>
-          )
+              <p className="mt-1.5 text-xs text-white/40 leading-relaxed">
+                At <span className="text-white/60 font-semibold">${hourlyRate}/hr</span>, this week&apos;s <span className="text-white/60 font-semibold">{totalHours.toFixed(1)} unbilled hours</span> are fully captured.
+              </p>
+            </div>
+
+            {/* Annual Projected Card */}
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-5 backdrop-blur-sm">
+              <p className="text-xs font-semibold text-white/40 tracking-wider uppercase">
+                Projected Annual Recovery
+              </p>
+              <p className="mt-2 text-3xl font-black text-rose-400">
+                {formatCurrency(potentialRevenue * 52)}
+              </p>
+              <p className="mt-1.5 text-xs text-white/40 leading-relaxed">
+                Scaled over 52 weeks, capturing this leak represents a massive impact of recovered revenue.
+              </p>
+            </div>
+          </div>
         ) : (
-          "Loading…"
-        )}
-      </div>
+          <div className="rounded-xl border border-white/[0.04] bg-white/[0.01] p-6 text-center">
+            <span className="text-sm text-white/40">Start logging sessions to analyze high-risk unbilled work.</span>
+          </div>
+        )
+      ) : (
+        <div className="flex items-center justify-center py-6">
+          <span className="text-sm text-white/20 animate-pulse">Loading analysis…</span>
+        </div>
+      )}
     </div>
   )
 }

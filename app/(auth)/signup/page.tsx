@@ -225,6 +225,7 @@ function SignupForm() {
             <span className="block mt-1">
               <Link
                 href={loginHref}
+                prefetch={false}
                 className="text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary"
               >
                 Sign in here

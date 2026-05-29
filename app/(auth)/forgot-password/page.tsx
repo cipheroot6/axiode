@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, Mail, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -147,12 +148,13 @@ export default function ForgotPasswordPage() {
           <div className="text-sm text-muted-foreground pt-3 text-center">
             Remember your password?
             <span className="block mt-1">
-              <a
+              <Link
                 href="/login"
+                prefetch={false}
                 className="relative z-50 text-primary hover:text-primary/80 transition-colors font-bold underline underline-offset-4 decoration-2 decoration-primary/30 hover:decoration-primary cursor-pointer"
               >
                 Sign in instead
-              </a>
+              </Link>
             </span>
           </div>
         </CardFooter>
