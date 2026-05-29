@@ -10,7 +10,6 @@ import { eq, and } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { encrypt } from "./token-encryption"
 import { redis } from "@/lib/upstash/redis"
-import { cookies } from "next/headers"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: EncryptedDrizzleAdapter(db, {
@@ -72,7 +71,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, req }: any) {
       if (user) {
         token.id = user.id
       }
@@ -91,8 +90,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.picture = dbUser.image
         }
 
-        const cookieStore = await cookies()
-        const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
+        let activeWorkspaceId: string | null | undefined = null
+        if (req && typeof req.headers?.get === 'function') {
+          const cookieHeader = req.headers.get("cookie");
+          if (cookieHeader) {
+            const match = cookieHeader.match(/active_workspace_id=([^;]+)/);
+            if (match) activeWorkspaceId = match[1];
+          }
+        } else if (req && req.cookies && typeof req.cookies.get === 'function') {
+          activeWorkspaceId = req.cookies.get("active_workspace_id")?.value;
+        }
         
         const cacheKey = activeWorkspaceId
           ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
@@ -182,6 +189,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       return true
+    },
+  },
+  events: {
+    async linkAccount({ user, account }) {
+      // For brand new users, the signIn callback fails to insert into githubConnections
+      // because the user row doesn't exist yet. The linkAccount event fires AFTER the user
+      // is created in the database, making it the perfect place to establish the initial connection.
+      if (account?.provider === "github" && account.access_token && user.id) {
+        const encryptedToken = await encrypt(account.access_token)
+        await db
+          .insert(githubConnections)
+          .values({
+            userId: user.id,
+            githubUserId: account.providerAccountId,
+            username: user.name ?? "",
+            accessToken: encryptedToken,
+          })
+          .onConflictDoUpdate({
+            target: githubConnections.userId,
+            set: {
+              accessToken: encryptedToken,
+              disconnected: false,
+            },
+          })
+      }
+
+      // Also set the initial profile picture for new signups
+      if (user.id && user.image && (account?.provider === "github" || account?.provider === "google")) {
+        await db
+          .update(users)
+          .set({ oauthImage: user.image })
+          .where(eq(users.id, user.id))
+      }
     },
   },
   pages: {

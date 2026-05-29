@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server"
+import { type NextRequest, after } from "next/server"
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 import { createHash } from "crypto"
@@ -67,12 +67,16 @@ export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
 
   const now = new Date()
   if (!key.lastUsedAt || now.getTime() - new Date(key.lastUsedAt).getTime() > 5 * 60 * 1000) {
-    db.update(apiKeys)
-      .set({ lastUsedAt: now })
-      .where(eq(apiKeys.id, key.id))
-      .catch((err) => {
+    after(async () => {
+      try {
+        await db
+          .update(apiKeys)
+          .set({ lastUsedAt: now })
+          .where(eq(apiKeys.id, key.id))
+      } catch (err) {
         console.error("Failed to update API key lastUsedAt in background:", err)
-      })
+      }
+    })
   }
 
   return key

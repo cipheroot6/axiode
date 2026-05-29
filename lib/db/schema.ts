@@ -197,9 +197,6 @@ export const githubEvents = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    workspaceId: uuid("workspace_id")
-      .notNull()
-      .references(() => workspaces.id, { onDelete: "cascade" }),
     repo: text("repo").notNull(),
     eventType: eventTypeEnum("event_type").notNull(),
     language: text("language"),
@@ -237,7 +234,6 @@ export const workspacesRelations = relations(workspaces, ({ many }) => ({
   members: many(workspaceMembers),
   invites: many(workspaceInvites),
   codingSessions: many(codingSessions),
-  githubEvents: many(githubEvents),
 }))
 
 export const workspaceMembersRelations = relations(
@@ -296,9 +292,5 @@ export const githubEventsRelations = relations(githubEvents, ({ one }) => ({
   user: one(users, {
     fields: [githubEvents.userId],
     references: [users.id],
-  }),
-  workspace: one(workspaces, {
-    fields: [githubEvents.workspaceId],
-    references: [workspaces.id],
   }),
 }))

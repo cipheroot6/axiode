@@ -2,13 +2,13 @@ import { auth } from "@/lib/auth/config"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers, workspaces, users } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import { isTrialExpired } from "@/lib/permissions"
 import { getTrialInsights } from "@/lib/db/queries/analytics"
 import { LockoutScreen } from "@/components/trial/LockoutScreen"
 import { DashboardShell } from "@/components/shared"
 import type { Role } from "@/types"
-import { headers } from "next/headers"
+import { headers, cookies } from "next/headers"
 import { VerificationPrompt } from "@/components/settings/VerificationPrompt"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -18,9 +18,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect("/login")
   }
 
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, session.user.id),
-  })
+  const cookieStore = await cookies()
+  const activeWorkspaceId = cookieStore.get("active_workspace_id")?.value
+
+  let membership;
+  if (activeWorkspaceId) {
+    membership = await db.query.workspaceMembers.findFirst({
+      where: and(
+        eq(workspaceMembers.userId, session.user.id),
+        eq(workspaceMembers.workspaceId, activeWorkspaceId)
+      ),
+    })
+  }
+
+  if (!membership) {
+    membership = await db.query.workspaceMembers.findFirst({
+      where: eq(workspaceMembers.userId, session.user.id),
+    })
+  }
 
   if (!membership) {
     redirect("/onboarding")
@@ -43,6 +58,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const emailVerified = user?.emailVerified !== null
 
+  // Fetch all workspaces the user has membership in
+  const userWorkspaces = await db
+    .select({
+      id: workspaces.id,
+      name: workspaces.name,
+      slug: workspaces.slug,
+    })
+    .from(workspaceMembers)
+    .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
+    .where(eq(workspaceMembers.userId, session.user.id))
+
   return (
     <DashboardShell
       user={{
@@ -51,6 +77,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         image: session.user.image,
       }}
       role={membership.role as Role}
+      workspaces={userWorkspaces}
+      activeWorkspace={workspace ? { id: workspace.id, name: workspace.name, slug: workspace.slug } : undefined}
     >
       {children}
       <VerificationPrompt emailVerified={emailVerified} role={membership.role} />

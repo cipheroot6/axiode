@@ -5,6 +5,7 @@ import { apiKeys, workspaceMembers, workspaces, users } from "@/lib/db/schema"
 import { eq, desc } from "drizzle-orm"
 import { ApiKeyManager } from "./api-key-manager"
 import { ProfileForm } from "@/components/settings/profile-form"
+import { PasswordForm } from "@/components/settings/password-form"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 
@@ -23,10 +24,12 @@ export default async function SettingsPage() {
       email: users.email,
       image: users.image,
       oauthImage: users.oauthImage,
+      password: users.password,
     })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1)
+
 
   const profileUser = dbUser || {
     name: session.user.name ?? null,
@@ -60,6 +63,10 @@ export default async function SettingsPage() {
 
       <section>
         <ProfileForm user={profileUser} />
+      </section>
+
+      <section>
+        <PasswordForm hasPassword={!!dbUser?.password} userEmail={profileUser.email} />
       </section>
 
       {(membership.role === "primary_owner" || membership.role === "co_owner") && workspace && (

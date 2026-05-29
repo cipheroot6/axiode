@@ -1,9 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
-import Image from "next/image"
-import logoIcon from "@/app/icon.png"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -24,8 +22,17 @@ import {
   Activity,
   FileText,
   Building2,
+  ChevronsUpDown,
+  Plus,
+  Check,
 } from "lucide-react"
 import { signOut } from "next-auth/react"
+
+export interface WorkspaceItem {
+  id: string
+  name: string
+  slug: string
+}
 
 export type NavItem = {
   label: string
@@ -139,19 +146,105 @@ function SidebarUser({
   )
 }
 
-function SidebarLogo() {
+function WorkspaceSwitcher({
+  workspaces,
+  activeWorkspace,
+}: {
+  workspaces: WorkspaceItem[]
+  activeWorkspace?: WorkspaceItem
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [switchId, setSwitchId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!switchId) return
+    document.cookie = `active_workspace_id=${switchId}; path=/; max-age=31536000; SameSite=Lax`
+    window.location.href = "/dashboard"
+  }, [switchId])
+
+  const handleSwitch = (workspaceId: string) => {
+    setSwitchId(workspaceId)
+  }
+
   return (
-    <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-6">
-      <Image
-        src={logoIcon}
-        alt="Axiode logo"
-        width={28}
-        height={28}
-        className="rounded-md object-contain"
-      />
-      <span className="text-sm font-semibold text-sidebar-foreground">
-        Axiode
-      </span>
+    <div className="relative border-b border-sidebar-border px-4 py-3">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex w-full items-center justify-between rounded-lg p-2 hover:bg-white/[0.04] transition-all duration-200 border border-transparent hover:border-white/[0.06] focus:outline-none cursor-pointer"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 border border-primary/20 text-primary shrink-0">
+            <Building2 className="size-4 animate-pulse text-primary" />
+          </div>
+          <div className="flex flex-col items-start min-w-0">
+            <span className="text-sm font-semibold text-sidebar-foreground truncate w-full">
+              {activeWorkspace?.name ?? "Axiode"}
+            </span>
+            <span className="text-[10px] text-sidebar-foreground/50 truncate w-full">
+              {activeWorkspace?.slug ? `axiode.dev/${activeWorkspace.slug}` : "Select workspace"}
+            </span>
+          </div>
+        </div>
+        <ChevronsUpDown className="size-4 text-sidebar-foreground/40 shrink-0 ml-2" />
+      </button>
+
+      {isOpen && (
+        <>
+          <div 
+            className="fixed inset-0 z-40 cursor-default" 
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute left-4 right-4 top-[calc(100%-4px)] z-50 mt-1 rounded-xl border border-white/[0.08] bg-[#0c0c0e] p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="px-2.5 py-1.5">
+              <span className="text-[10px] font-bold tracking-wider uppercase text-sidebar-foreground/35">Workspaces</span>
+            </div>
+            
+            <div className="max-h-48 overflow-y-auto space-y-0.5">
+              {workspaces.map((w) => {
+                const isActive = w.id === activeWorkspace?.id
+                return (
+                  <button
+                    key={w.id}
+                    onClick={() => {
+                      handleSwitch(w.id)
+                      setIsOpen(false)
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors duration-150 cursor-pointer",
+                      isActive
+                        ? "bg-primary/10 text-white font-medium"
+                        : "text-sidebar-foreground/70 hover:bg-white/[0.04] hover:text-white"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className={cn(
+                        "size-1.5 rounded-full shrink-0",
+                        isActive ? "bg-primary" : "bg-sidebar-foreground/20"
+                      )} />
+                      <div className="min-w-0 flex flex-col">
+                        <span className="truncate font-medium text-white">{w.name}</span>
+                        <span className="text-[9px] text-muted-foreground/60 truncate">{w.slug}</span>
+                      </div>
+                    </div>
+                    {isActive && <Check className="size-3.5 text-primary shrink-0 ml-2" />}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="my-1 border-t border-white/[0.06]" />
+
+            <Link
+              href="/onboarding"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-sidebar-foreground/75 hover:bg-white/[0.04] hover:text-white transition-colors duration-150 w-full"
+            >
+              <Plus className="size-3.5 text-primary" />
+              <span>Create New Workspace</span>
+            </Link>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -159,9 +252,13 @@ function SidebarLogo() {
 export function AppSidebar({
   user,
   role = "developer",
+  workspaces = [],
+  activeWorkspace,
 }: {
   user: { name?: string | null; email?: string | null; image?: string | null }
   role?: Role
+  workspaces?: WorkspaceItem[]
+  activeWorkspace?: WorkspaceItem
 }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -187,7 +284,7 @@ export function AppSidebar({
               Access dashboard pages, settings, and other main navigation links.
             </SheetDescription>
             <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-              <SidebarLogo />
+              <WorkspaceSwitcher workspaces={workspaces} activeWorkspace={activeWorkspace} />
               <SidebarNav currentPath={pathname} onItemClick={() => setOpen(false)} role={role} />
               <SidebarUser user={user} />
             </div>
@@ -198,7 +295,7 @@ export function AppSidebar({
 
       {/* Desktop: fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex">
-        <SidebarLogo />
+        <WorkspaceSwitcher workspaces={workspaces} activeWorkspace={activeWorkspace} />
         <SidebarNav currentPath={pathname} role={role} />
         <SidebarUser user={user} />
       </aside>

@@ -12,7 +12,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Card, CardContent } from "@/components/ui/card"
-import { Copy, Trash2, Plus, X } from "lucide-react"
+import { Copy, Trash2, Plus, X, Loader2 } from "lucide-react"
 import { generateApiKey, revokeApiKey } from "@/actions/api-keys"
 import { toast } from "sonner"
 
@@ -39,34 +39,65 @@ export function ApiKeyManager({
 }) {
   const [keys, setKeys] = useState<ApiKeyItem[]>(initialKeys)
   const [newKey, setNewKey] = useState<string | null>(null)
-  const [, setKeyName] = useState("")
   const [showNameInput, setShowNameInput] = useState(false)
   const [copyLabel, setCopyLabel] = useState("Copy")
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [revokingKeys, setRevokingKeys] = useState<Set<string>>(new Set())
+
+  // Keep state synchronized with server-side revalidated props
+  const [prevInitialKeys, setPrevInitialKeys] = useState<ApiKeyItem[]>(initialKeys)
+  const hasChanged = initialKeys.length !== prevInitialKeys.length ||
+    initialKeys.some((k, i) => k.id !== prevInitialKeys[i]?.id)
+
+  if (hasChanged) {
+    setKeys(initialKeys)
+    setPrevInitialKeys(initialKeys)
+  }
 
   async function handleGenerate(formData: FormData) {
     const name = formData.get("name") as string
     if (!name.trim()) return
-    const result = await generateApiKey(name)
-    if (result.success && result.data) {
-      setNewKey(result.data.rawKey)
-      setKeyName("")
-      setShowNameInput(false)
-      toast.success("API key generated successfully.")
-    } else if (!result.success) {
-      toast.error(result.error)
+    setIsGenerating(true)
+    try {
+      const result = await generateApiKey(name)
+      if (result.success && result.data) {
+        setNewKey(result.data.rawKey)
+        setShowNameInput(false)
+        toast.success("API key generated successfully.")
+      } else if (!result.success) {
+        toast.error(result.error)
+      }
+    } catch {
+      toast.error("Failed to generate API key. Please try again.")
+    } finally {
+      setIsGenerating(false)
     }
   }
 
   async function handleRevoke(keyId: string) {
-    const result = await revokeApiKey(keyId)
-    if (result.success) {
-      setKeys((prev) => prev.filter((k) => k.id !== keyId))
-      toast.success("API key revoked.")
-    } else {
-      toast.error(result.error)
+    setRevokingKeys((prev) => {
+      const next = new Set(prev)
+      next.add(keyId)
+      return next
+    })
+    try {
+      const result = await revokeApiKey(keyId)
+      if (result.success) {
+        setKeys((prev) => prev.filter((k) => k.id !== keyId))
+        toast.success("API key revoked.")
+      } else {
+        toast.error(result.error)
+      }
+    } catch {
+      toast.error("Failed to revoke key. Please try again.")
+    } finally {
+      setRevokingKeys((prev) => {
+        const next = new Set(prev)
+        next.delete(keyId)
+        return next
+      })
     }
   }
-
 
   async function handleCopy() {
     if (newKey) {
@@ -100,15 +131,25 @@ export function ApiKeyManager({
             name="name"
             placeholder="e.g. VS Code — MacBook"
             className="max-w-xs"
+            disabled={isGenerating}
+            required
           />
-          <Button type="submit" size="sm">
-            Generate
+          <Button type="submit" size="sm" disabled={isGenerating}>
+            {isGenerating ? (
+              <>
+                <Loader2 className="size-4 mr-1.5 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              "Generate"
+            )}
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={() => setShowNameInput(false)}
+            disabled={isGenerating}
           >
             <X className="size-4" />
           </Button>
@@ -134,10 +175,20 @@ export function ApiKeyManager({
                 <Button
                   variant="destructive"
                   size="xs"
+                  disabled={revokingKeys.has(key.id)}
                   onClick={() => handleRevoke(key.id)}
                 >
-                  <Trash2 className="size-3 mr-1" />
-                  Revoke
+                  {revokingKeys.has(key.id) ? (
+                    <>
+                      <Loader2 className="size-3 mr-1 animate-spin" />
+                      Revoking...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="size-3 mr-1" />
+                      Revoke
+                    </>
+                  )}
                 </Button>
               </CardContent>
             </Card>
@@ -185,3 +236,4 @@ export function ApiKeyManager({
     </div>
   )
 }
+

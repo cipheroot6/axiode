@@ -1,5 +1,5 @@
 import { db } from "@/lib/db"
-import { githubConnections, githubEvents, workspaceMembers } from "@/lib/db/schema"
+import { githubConnections, githubEvents } from "@/lib/db/schema"
 import { createGitHubClient } from "./client"
 import { redis } from "@/lib/upstash/redis"
 import { eq } from "drizzle-orm"
@@ -97,6 +97,7 @@ export async function syncUserGitHub(userId: string) {
           userId,
           owner: repo.owner.login,
           repoName: repo.name,
+          language: repo.language ?? null,
           since,
         },
       })
@@ -147,7 +148,8 @@ export async function syncSingleGitHubRepo(
   userId: string,
   owner: string,
   repoName: string,
-  since: string
+  since: string,
+  language: string | null = null
 ) {
   const connection = await db.query.githubConnections.findFirst({
     where: eq(githubConnections.userId, userId),
@@ -157,11 +159,6 @@ export async function syncSingleGitHubRepo(
 
   const decryptedToken = await decrypt(connection.accessToken)
   const octokit = createGitHubClient(decryptedToken)
-
-  const membership = await db.query.workspaceMembers.findFirst({
-    where: eq(workspaceMembers.userId, userId),
-  })
-  if (!membership) return
 
   try {
     const { data: commits } = await withBackoff(() =>
@@ -179,10 +176,9 @@ export async function syncSingleGitHubRepo(
     for (const commit of commits) {
       events.push({
         userId,
-        workspaceId: membership.workspaceId,
         repo: `${owner}/${repoName}`,
         eventType: "push",
-        language: null,
+        language,
         sha: commit.sha,
         message: commit.commit.message.slice(0, 200),
         occurredAt: new Date(commit.commit.author?.date ?? Date.now()),

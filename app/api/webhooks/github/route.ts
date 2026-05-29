@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { db } from "@/lib/db"
-import { githubConnections, githubEvents, workspaceMembers } from "@/lib/db/schema"
+import { githubConnections, githubEvents } from "@/lib/db/schema"
 import { qstash } from "@/lib/upstash/qstash"
 import { eq } from "drizzle-orm"
 import { handleApiError } from "@/lib/safe-action"
@@ -9,7 +9,8 @@ import { AuthError, ValidationError, AppError } from "@/lib/errors"
 
 export async function POST(request: Request) {
   try {
-    const body = await request.text()
+    const bodyBuffer = Buffer.from(await request.arrayBuffer())
+    const body = bodyBuffer.toString("utf-8")
     const signature = request.headers.get("x-hub-signature-256")
     const event = request.headers.get("x-github-event")
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
       throw new ValidationError("Webhook not configured")
     }
 
-    const expectedSig = "sha256=" + crypto.createHmac("sha256", secret).update(body).digest("hex")
+    const expectedSig = "sha256=" + crypto.createHmac("sha256", secret).update(bodyBuffer).digest("hex")
 
     const sigBuffer = Buffer.from(signature, "utf-8")
     const expectedBuffer = Buffer.from(expectedSig, "utf-8")
@@ -81,17 +82,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, skipped: "no connection" })
     }
 
-    const membership = await db.query.workspaceMembers.findFirst({
-      where: eq(workspaceMembers.userId, connection.userId),
-    })
-
-    if (!membership) {
-      return NextResponse.json({ received: true, skipped: "no workspace" })
-    }
-
     await db.insert(githubEvents).values({
       userId: connection.userId,
-      workspaceId: membership.workspaceId,
       repo,
       eventType,
       language,
