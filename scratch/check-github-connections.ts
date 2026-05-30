@@ -3,8 +3,8 @@ dotenv.config({ path: ".env.local" })
 
 import { drizzle } from "drizzle-orm/neon-http"
 import { neon } from "@neondatabase/serverless"
-import * as schema from "../lib/db/schema.ts"
-import { decrypt } from "../lib/auth/token-encryption.ts"
+import * as schema from "../lib/db/schema"
+import { decrypt } from "../lib/auth/token-encryption"
 
 async function run() {
   console.log("Checking GitHub Connections...")

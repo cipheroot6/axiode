@@ -1,7 +1,7 @@
 import dotenv from "dotenv"
 dotenv.config({ path: ".env.local" })
 
-import { encrypt, decrypt } from "../lib/auth/token-encryption.ts"
+import { encrypt, decrypt } from "../lib/auth/token-encryption"
 
 async function run() {
   const originalToken = "gho_1234567890abcdefghijklmnopqrstuvwxyz"
