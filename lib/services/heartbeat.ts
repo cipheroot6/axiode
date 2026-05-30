@@ -216,7 +216,8 @@ export async function processHeartbeat(
     const durationSeconds = Math.floor((nowMs - cachedSession.startedAt) / 1000)
     const elapsedSinceLastWrite = (nowMs - cachedSession.lastDbWriteAt) / 1000
 
-    if (elapsedSinceLastWrite >= 60) {
+    // Write to DB every 30s (was 60s — too long, caused 0s for short sessions)
+    if (elapsedSinceLastWrite >= 30) {
       await db
         .update(codingSessions)
         .set({
@@ -233,6 +234,17 @@ export async function processHeartbeat(
     cachedSession.language = hb.language ?? cachedSession.language
     await setCachedSession(userId, cachedSession)
     return
+  }
+
+  // Session gap exceeded — flush final duration of old session before starting new one
+  if (cachedSession) {
+    const finalDuration = Math.floor((cachedSession.endedAt - cachedSession.startedAt) / 1000)
+    if (finalDuration > 0) {
+      await db
+        .update(codingSessions)
+        .set({ durationSeconds: finalDuration, endedAt: new Date(cachedSession.endedAt) })
+        .where(eq(codingSessions.id, cachedSession.id))
+    }
   }
 
   const [recentSession] = await db

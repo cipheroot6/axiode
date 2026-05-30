@@ -58,8 +58,10 @@ export async function GET(
     // Token-based rate limiting — per-key, not per-IP
     await rateLimitByKey(`apikey:${apiKey.keyHash}`)
 
+    const tzOffset = parseInt(req.headers.get("x-timezone-offset") ?? "0", 10) || 0
     const now = new Date()
-    const startOfDay = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+    const localNow = new Date(now.getTime() - tzOffset * 60000)
+    const startOfDay = new Date(Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate()))
     const startOfTomorrow = new Date(startOfDay)
     startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
 
