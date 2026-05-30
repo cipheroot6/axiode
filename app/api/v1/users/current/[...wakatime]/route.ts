@@ -7,6 +7,7 @@ import { rateLimitByKey, checkPayloadSize } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
 import { codingSessions } from "@/lib/db/schema"
 import { eq, and, gte, lt, sql } from "drizzle-orm"
+import { redis } from "@/lib/upstash/redis"
 
 const WAKATIME_PATH_TODAY = "statusbar/today"
 
@@ -65,21 +66,26 @@ export async function GET(
     const startOfTomorrow = new Date(startOfDay)
     startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
 
-    const [result] = await db
-      .select({
-        totalSeconds: sql<number>`COALESCE(SUM(duration_seconds), 0)`,
-      })
-      .from(codingSessions)
-      .where(
-        and(
-          eq(codingSessions.userId, apiKey.userId),
-          eq(codingSessions.source, "ide"),
-          gte(codingSessions.startedAt, startOfDay),
-          lt(codingSessions.startedAt, startOfTomorrow),
-        ),
-      )
-
-    const totalSeconds = result?.totalSeconds ?? 0
+    // Cache key includes userId + day + tzOffset so different timezones get their own cache
+    const cacheKey = `axiode:statusbar:today:${apiKey.userId}:${startOfDay.getTime()}`
+    const cached = await redis.get<number>(cacheKey).catch(() => null)
+    const totalSeconds = cached !== null
+      ? cached
+      : await (async () => {
+          const [result] = await db
+            .select({ totalSeconds: sql<number>`COALESCE(SUM(duration_seconds), 0)` })
+            .from(codingSessions)
+            .where(and(
+              eq(codingSessions.userId, apiKey.userId),
+              eq(codingSessions.source, "ide"),
+              gte(codingSessions.startedAt, startOfDay),
+              lt(codingSessions.startedAt, startOfTomorrow),
+            ))
+          const val = Number(result?.totalSeconds ?? 0)
+          // Cache for 60s — cuts Neon reads ~60x at scale
+          await redis.set(cacheKey, val, { ex: 60 }).catch(() => null)
+          return val
+        })()
 
     const text = formatDuration(totalSeconds)
     const dig = digital(totalSeconds)

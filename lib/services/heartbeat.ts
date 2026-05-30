@@ -228,6 +228,11 @@ export async function processHeartbeat(
         .where(eq(codingSessions.id, cachedSession.id))
 
       cachedSession.lastDbWriteAt = nowMs
+
+      // Invalidate statusbar cache so next fetch shows updated duration
+      const startOfDay = new Date(occurredAt)
+      startOfDay.setUTCHours(0, 0, 0, 0)
+      await redis.del(`axiode:statusbar:today:${userId}:${startOfDay.getTime()}`).catch(() => null)
     }
 
     cachedSession.endedAt = nowMs
