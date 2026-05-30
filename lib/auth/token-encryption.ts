@@ -54,7 +54,7 @@ export async function encrypt(text: string): Promise<string> {
   return `${toHex(iv)}:${toHex(authTag)}:${toHex(ciphertext)}`
 }
 
-export async function decrypt(encryptedText: string): Promise<string> {
+async function decryptOnce(encryptedText: string): Promise<string> {
   const parts = encryptedText.split(":")
   if (parts.length !== 3) {
     throw new Error("Invalid encrypted text format")
@@ -75,5 +75,38 @@ export async function decrypt(encryptedText: string): Promise<string> {
     combined.buffer as ArrayBuffer
   )
   return new TextDecoder().decode(decrypted)
+}
+
+export async function decrypt(encryptedText: string): Promise<string> {
+  let current = encryptedText
+  let attempts = 0
+
+  // Recursively decrypt if the format matches an encrypted string
+  // Max 3 iterations to prevent infinite loops in highly unexpected scenarios
+  while (
+    attempts < 3 &&
+    current &&
+    current.split(":").length === 3 &&
+    /^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/i.test(current)
+  ) {
+    try {
+      const next = await decryptOnce(current)
+      if (next === current) break
+      current = next
+      attempts++
+    } catch {
+      // If decryption fails, the string might look like an encrypted string
+      // but isn't actually (e.g. a raw token that happens to match the regex).
+      // In this case, we stop and return the current string.
+      break
+    }
+  }
+
+  // If we couldn't even decrypt once, throw an error
+  if (attempts === 0) {
+    throw new Error("Invalid encrypted text format or decryption failed")
+  }
+
+  return current
 }
 
