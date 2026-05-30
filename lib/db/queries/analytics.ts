@@ -7,10 +7,11 @@ import { isValidTimezone } from "@/lib/utils"
 export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
 
   const sessions = await db
     .select({
-      date: sql<string>`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
+      date: tzExpr,
       totalSeconds: sql<number>`SUM(duration_seconds)`,
     })
     .from(codingSessions)
@@ -20,7 +21,7 @@ export async function getActivityHeatmap(userId: string, days: number, timezone:
         gte(codingSessions.startedAt, since)
       )
     )
-    .groupBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
+    .groupBy(tzExpr)
 
   return sessions
 }
@@ -48,12 +49,14 @@ export async function getLanguageBreakdown(userId: string, days: number) {
 
 export async function getCodingStreak(userId: string, timezone: string = "UTC"): Promise<number> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+
   const sessions = await db
-    .select({ date: sql<string>`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})` })
+    .select({ date: tzExpr })
     .from(codingSessions)
     .where(eq(codingSessions.userId, userId))
-    .groupBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
-    .orderBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) DESC`)
+    .groupBy(tzExpr)
+    .orderBy(sql`${tzExpr} DESC`)
     .limit(365)
 
   if (sessions.length === 0) {
@@ -214,10 +217,11 @@ export async function getAICodingStats(userId: string, days: number) {
 export async function getAITrend(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
+  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
 
   const rows = await db
     .select({
-      date: sql<string>`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
+      date: tzExpr,
       aiLines: sql<number>`COALESCE(SUM(ai_line_changes), 0)`,
       humanLines: sql<number>`COALESCE(SUM(human_line_changes), 0)`,
     })
@@ -228,8 +232,8 @@ export async function getAITrend(userId: string, days: number, timezone: string 
         gte(codingSessions.startedAt, since)
       )
     )
-    .groupBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
-    .orderBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
+    .groupBy(tzExpr)
+    .orderBy(tzExpr)
 
   return rows.map((r) => ({
     date: r.date,
@@ -268,6 +272,7 @@ export async function getAgentBreakdown(userId: string, days: number) {
 export async function getEditorActivity(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
+  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
 
   const [pluginBreakdown, entityTypeBreakdown, writeRatio] = await Promise.all([
     db
@@ -304,7 +309,7 @@ export async function getEditorActivity(userId: string, days: number, timezone: 
 
     db
       .select({
-        date: sql<string>`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
+        date: tzExpr,
         writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
         totalHeartbeats: sql<number>`COUNT(*)`,
       })
@@ -315,8 +320,8 @@ export async function getEditorActivity(userId: string, days: number, timezone: 
           gte(codingSessions.startedAt, since)
         )
       )
-      .groupBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
-      .orderBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`),
+      .groupBy(tzExpr)
+      .orderBy(tzExpr),
   ])
 
   return {

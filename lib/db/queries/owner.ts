@@ -110,8 +110,10 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
 
 // Full profile for one dev — same data as the dev sees on their own pages
 // but fetched by the owner for any memberId in their workspace
-export async function getDevProfile(workspaceId: string, userId: string, days: number) {
+export async function getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
 
   const [member] = await db
     .select({
@@ -135,7 +137,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
   const [heatmap, languages, projects, recentSessions] = await Promise.all([
     db
       .select({
-        date: sql<string>`DATE(started_at)`,
+        date: tzExpr,
         totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
       })
       .from(codingSessions)
@@ -146,8 +148,8 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
           gte(codingSessions.startedAt, since)
         )
       )
-      .groupBy(sql`DATE(started_at)`)
-      .orderBy(sql`DATE(started_at)`),
+      .groupBy(tzExpr)
+      .orderBy(tzExpr),
 
     db
       .select({
@@ -238,8 +240,10 @@ export async function getProjectSummaries(workspaceId: string, days: number) {
 }
 
 // Drilldown for one project — which devs worked on it and when
-export async function getProjectDetail(workspaceId: string, project: string, days: number) {
+export async function getProjectDetail(workspaceId: string, project: string, days: number, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
   const projectFilter = project === "untagged" ? null : project
 
   const devBreakdown = await db
@@ -249,6 +253,7 @@ export async function getProjectDetail(workspaceId: string, project: string, day
       image: users.image,
       totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
       sessionCount: sql<number>`COUNT(*)`,
+      activeDays: sql<number>`COUNT(DISTINCT ${tzExpr})`,
       lastActive: sql<string>`MAX(${codingSessions.endedAt})`,
     })
     .from(codingSessions)
@@ -267,7 +272,7 @@ export async function getProjectDetail(workspaceId: string, project: string, day
 
   const dailyHours = await db
     .select({
-      date: sql<string>`DATE(started_at)`,
+      date: tzExpr,
       totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
     })
     .from(codingSessions)
@@ -280,8 +285,8 @@ export async function getProjectDetail(workspaceId: string, project: string, day
         gte(codingSessions.startedAt, since)
       )
     )
-    .groupBy(sql`DATE(started_at)`)
-    .orderBy(sql`DATE(started_at)`)
+    .groupBy(tzExpr)
+    .orderBy(tzExpr)
 
   return {
     project: project === "untagged" ? "Untagged" : project,
