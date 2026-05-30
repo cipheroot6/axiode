@@ -4,7 +4,7 @@ import { eq, and, gte, sql } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { isValidTimezone } from "@/lib/utils"
 
-export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC") {
+export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC"): Promise<{ date: string; totalSeconds: number }[]> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
@@ -23,7 +23,7 @@ export async function getActivityHeatmap(userId: string, days: number, timezone:
     )
     .groupBy(tzExpr)
 
-  return sessions
+  return sessions as { date: string; totalSeconds: number }[]
 }
 
 export async function getLanguageBreakdown(userId: string, days: number) {

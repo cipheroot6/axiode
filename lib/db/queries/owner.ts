@@ -198,7 +198,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
 
   return {
     member,
-    heatmap,
+    heatmap: heatmap as { date: string; totalSeconds: number }[],
     languages: languages.map((l) => ({ ...l, language: l.language ?? "Unknown" })),
     projects: projects.map((p) => ({ ...p, project: p.project ?? "Untagged" })),
     recentSessions,
@@ -295,7 +295,7 @@ export async function getProjectDetail(workspaceId: string, project: string, day
       totalSeconds: Number(d.totalSeconds),
       sessionCount: Number(d.sessionCount),
     })),
-    dailyHours,
+    dailyHours: dailyHours as { date: string; totalSeconds: number }[],
   }
 }
 
