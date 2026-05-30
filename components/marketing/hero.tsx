@@ -27,16 +27,13 @@ export function Hero() {
       : null;
 
   return (
-    <section className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-6 pt-16">
+    <section className="relative flex min-h-[100dvh] items-start justify-center overflow-hidden px-6 pt-32 sm:pt-40 pb-16">
       <div className="dot-grid pointer-events-none absolute inset-0" />
       <div className="animate-glow-pulse pointer-events-none absolute left-1/2 top-1/3 h-[700px] w-[700px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.025] blur-[140px]" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,black_100%)]" />
 
       <div className="relative z-10 mx-auto w-full max-w-5xl text-center">
-        <div className="animate-fade-in-up mb-8 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-1.5 text-xs text-white/50 backdrop-blur-sm">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          Backed by third-party industry research
-        </div>
+
 
         <h1 className="animate-fade-in-up-delay-1 text-center text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-6xl sm:leading-[1.05] lg:text-7xl">
           Your developers are working

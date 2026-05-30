@@ -180,7 +180,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return session
     },
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // ── OAuth Account Takeover Prevention ──────────────────────────────
       // Block OAuth sign-in from linking to an existing account with an
       // unverified email. This prevents the attack where:
@@ -210,18 +210,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       if (account?.provider === "github" && account.access_token && user.id) {
         try {
+          const githubUsername = (profile as { login?: string })?.login || user.name || ""
           const encryptedToken = await encrypt(account.access_token)
           await db
             .insert(githubConnections)
             .values({
               userId: user.id,
               githubUserId: account.providerAccountId,
-              username: user.name ?? "",
+              username: githubUsername,
               accessToken: encryptedToken,
             })
             .onConflictDoUpdate({
               target: githubConnections.userId,
               set: {
+                username: githubUsername,
                 accessToken: encryptedToken,
                 disconnected: false,
               },
@@ -254,23 +256,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    async linkAccount({ user, account }) {
+    async linkAccount({ user, account, profile }) {
       // For brand new users, the signIn callback fails to insert into githubConnections
       // because the user row doesn't exist yet. The linkAccount event fires AFTER the user
       // is created in the database, making it the perfect place to establish the initial connection.
       if (account?.provider === "github" && account.access_token && user.id) {
+        const githubUsername = (profile as { login?: string })?.login || user.name || ""
         const encryptedToken = await encrypt(account.access_token)
         await db
           .insert(githubConnections)
           .values({
             userId: user.id,
             githubUserId: account.providerAccountId,
-            username: user.name ?? "",
+            username: githubUsername,
             accessToken: encryptedToken,
           })
           .onConflictDoUpdate({
             target: githubConnections.userId,
             set: {
+              username: githubUsername,
               accessToken: encryptedToken,
               disconnected: false,
             },

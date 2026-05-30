@@ -10,6 +10,7 @@ import {
 
 export { AppSidebar } from "./app-sidebar"
 export { DashboardShell } from "./dashboard-shell"
+export { SyncNowButton } from "./sync-now-button"
 
 interface ModalProps {
   open: boolean

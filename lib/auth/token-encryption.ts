@@ -40,6 +40,11 @@ function fromHex(hex: string): Uint8Array {
 }
 
 export async function encrypt(text: string): Promise<string> {
+  // Prevent double encryption
+  if (text.split(":").length === 3 && /^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/i.test(text)) {
+    return text
+  }
+
   const key = await getKey()
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH))
   const encrypted = await crypto.subtle.encrypt({ name: ALGORITHM, iv }, key, new TextEncoder().encode(text))
