@@ -34,6 +34,6 @@ export const ajAuth = ajBase.withRule(
   slidingWindow({
     mode: "LIVE",
     interval: 60, // 60 seconds
-    max: 60, // increased from 20 to account for redirects
+    max: 20, // reduced to 20 to prevent brute forcing
   }),
 );

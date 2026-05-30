@@ -27,3 +27,12 @@ export function formatDate(date: Date): string {
     year: "numeric",
   }).format(date)
 }
+
+export function isValidTimezone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}

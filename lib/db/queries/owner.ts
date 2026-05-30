@@ -2,12 +2,12 @@ import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
 import { eq, and, gte, sql, desc, lt, inArray, SQL } from "drizzle-orm"
 import { subDays, subMinutes } from "date-fns"
+import { isValidTimezone } from "@/lib/utils"
 
 // ─── Team Overview ───────────────────────────────────────────────────────────
 
-// Returns all workspace members with their hours this week and top language
-export async function getTeamOverview(workspaceId: string) {
-  const since = subDays(new Date(), 7)
+export async function getTeamOverview(workspaceId: string, days: number = 7) {
+  const since = subDays(new Date(), days)
   const recentThreshold = subDays(new Date(), 1)
 
   // 1. Get all members (1 query)
@@ -336,6 +336,7 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
 // Extends the existing trial insight queries for the permanent ROI screen
 // Shows owners what Axiode caught this week that would have been missed
 export async function getBillingInsights(workspaceId: string, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), 7)
   const MICRO_THRESHOLD = 15 * 60 // 15 minutes in seconds
 
@@ -383,9 +384,9 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, since),
           sql`(
-            EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) IN (0, 6)
-            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) < 9
-            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) >= 17
+            EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
+            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
+            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
           )`
         )
       ),
@@ -459,7 +460,9 @@ export async function getReportData(
   }
 
   if (userIds !== null && userIds.length > 0) {
-    conditions.push(inArray(codingSessions.userId, userIds))
+    // Cap userIds to a maximum of 100 entries to prevent database exhaustion or query compilation errors
+    const cappedUserIds = userIds.slice(0, 100)
+    conditions.push(inArray(codingSessions.userId, cappedUserIds))
   }
 
   const rows = await db

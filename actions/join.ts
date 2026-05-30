@@ -9,6 +9,8 @@ import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError, NotFoundError } from "@/lib/errors"
 import { invalidateWorkspaceMemberCache } from "@/lib/auth/guards"
 import { getMaxDevs } from "@/lib/permissions"
+import { rateLimitByKey } from "@/lib/rate-limit"
+import { acceptInvite } from "./invites"
 
 import crypto from "crypto"
 
@@ -27,6 +29,8 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
     throw new AuthError("You must be logged in to join a workspace.")
   }
 
+  await rateLimitByKey(`action:joinWorkspace:${session.user.id}`, 20, 3600)
+
   const [workspace] = await db
     .select()
     .from(workspaces)
@@ -37,99 +41,61 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
     throw new NotFoundError("Workspace not found")
   }
 
-  // Workspace shareable link (workspace.inviteToken)
+  // 1. Workspace shareable link (workspace.inviteToken)
   if (timingSafeCompare(workspace.inviteToken, token)) {
-    const existing = await db.query.workspaceMembers.findFirst({
-      where: and(
-        eq(workspaceMembers.workspaceId, workspace.id),
-        eq(workspaceMembers.userId, session.user.id)
-      ),
+    await db.transaction(async (tx) => {
+      // Exclusively lock the workspace row for capacity check safety
+      const [lockedWorkspace] = await tx
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.id, workspace.id))
+        .for("update")
+
+      if (!lockedWorkspace) throw new NotFoundError("Workspace not found")
+
+      const existing = await tx.query.workspaceMembers.findFirst({
+        where: and(
+          eq(workspaceMembers.workspaceId, workspace.id),
+          eq(workspaceMembers.userId, session.user.id)
+        ),
+      })
+
+      if (!existing) {
+        const [{ value: memberCount }] = await tx
+          .select({ value: count() })
+          .from(workspaceMembers)
+          .where(eq(workspaceMembers.workspaceId, workspace.id))
+
+        const maxDevs = getMaxDevs(workspace.plan)
+        if (memberCount >= maxDevs) {
+          throw new ValidationError(`Workspace is at maximum capacity (${maxDevs} members).`)
+        }
+
+        await tx.insert(workspaceMembers).values({
+          workspaceId: workspace.id,
+          userId: session.user.id,
+          role: "developer",
+        })
+      }
     })
 
-    if (!existing) {
-      const [{ value: memberCount }] = await db
-        .select({ value: count() })
-        .from(workspaceMembers)
-        .where(eq(workspaceMembers.workspaceId, workspace.id))
-
-      const maxDevs = getMaxDevs(workspace.plan)
-      if (memberCount >= maxDevs) {
-        throw new ValidationError(`Workspace is at maximum capacity (${maxDevs} members).`)
-      }
-
-      await db.insert(workspaceMembers).values({
-        workspaceId: workspace.id,
-        userId: session.user.id,
-        role: "developer",
-      })
-    }
-
     await invalidateWorkspaceMemberCache(workspace.id, session.user.id)
-
     revalidatePath("/dashboard")
     return { redirectTo: "/dashboard" }
   }
 
-  // Email invitation (workspaceInvites table)
-  const invite = await db.query.workspaceInvites.findFirst({
-    where: eq(workspaceInvites.token, token),
-  })
+  // 2. Email invitation — delegate to the transaction-secure acceptInvite action to remain DRY
+  await acceptInvite(token)
 
-  if (!invite) throw new ValidationError("Invalid invite link")
-  if (invite.expiresAt < new Date()) {
-    await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
-    throw new ValidationError("Invite has expired")
-  }
-
-  const userEmail = session.user.email
-  if (!userEmail || invite.email !== userEmail) {
-    throw new ValidationError("This invite was sent to a different email address")
-  }
-
-  const [lockedWorkspace] = await db
-    .select()
-    .from(workspaces)
-    .where(eq(workspaces.id, invite.workspaceId))
-    .limit(1)
-
-  if (!lockedWorkspace) {
-    throw new NotFoundError("Workspace not found")
-  }
-
-  const existing = await db.query.workspaceMembers.findFirst({
-    where: and(
-      eq(workspaceMembers.workspaceId, invite.workspaceId),
-      eq(workspaceMembers.userId, session.user.id)
-    ),
-  })
-
-  if (!existing) {
-    const [{ value: memberCount }] = await db
-      .select({ value: count() })
-      .from(workspaceMembers)
-      .where(eq(workspaceMembers.workspaceId, invite.workspaceId))
-
-    const maxDevs = getMaxDevs(lockedWorkspace.plan)
-    if (memberCount >= maxDevs) {
-      throw new ValidationError(`Workspace is at maximum capacity (${maxDevs} members).`)
-    }
-
-    await db.insert(workspaceMembers).values({
-      workspaceId: invite.workspaceId,
-      userId: session.user.id,
-      role: invite.role,
-    })
-  }
-
-  await db.delete(workspaceInvites).where(eq(workspaceInvites.id, invite.id))
-
-  await invalidateWorkspaceMemberCache(invite.workspaceId, session.user.id)
-
-  revalidatePath("/dashboard")
   return { redirectTo: "/dashboard" }
 })
 
 export const getWorkspaceBySlug = safeAction(async (slug: string, token: string) => {
+  const session = await getSession()
+  if (!session?.user?.id) {
+    throw new AuthError("You must be logged in to view workspace details.")
+  }
+
   const [workspace] = await db
     .select({
       id: workspaces.id,
@@ -159,4 +125,4 @@ export const getWorkspaceBySlug = safeAction(async (slug: string, token: string)
   if (!invite || invite.workspaceId !== workspace.id) return null
 
   return result
-})
+}, "getWorkspaceBySlug")

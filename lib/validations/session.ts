@@ -4,7 +4,7 @@ export const baseSessionSchema = z.object({
   workspaceId: z.string().uuid(),
   project: z.string().min(1, "Project is required").max(100),
   language: z.string().min(1, "Category is required").max(50),
-  durationSeconds: z.number().int().positive(),
+  durationSeconds: z.number().int().positive().max(86400, "Duration cannot exceed 24 hours (86,400 seconds)"),
   notes: z.string().max(500).optional(),
   startedAt: z.coerce.date(),
   endedAt: z.coerce.date(),

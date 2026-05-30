@@ -41,6 +41,23 @@ function LoginForm() {
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
   const rawCallback = searchParams.get("callbackUrl");
   const signupHref = rawCallback ? `/signup?callbackUrl=${encodeURIComponent(rawCallback)}` : "/signup";
+  const errorParam = searchParams.get("error");
+
+  // Show a helpful message when OAuth sign-in is blocked
+  // This happens when a credential account exists with an unverified email
+  useState(() => {
+    if (errorParam === "AccessDenied") {
+      toast.error(
+        "An account with this email already exists. Please sign in with your password, or verify your email first to use OAuth.",
+        { duration: 8000 }
+      );
+    } else if (errorParam === "OAuthAccountNotLinked") {
+      toast.error(
+        "This email is already linked to another sign-in method. Try a different provider or use your password.",
+        { duration: 8000 }
+      );
+    }
+  });
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

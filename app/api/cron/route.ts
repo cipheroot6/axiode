@@ -51,35 +51,54 @@ async function handler() {
   }
 
   // ── Data retention enforcement ──────────────────────────────────────────────
-  // Runs daily. Deletes coding_sessions older than each plan's historyDays limit.
+  // Runs daily. Deletes coding_sessions older than each workspace's active plan historyDays limit.
   // Keeps Neon storage microscopic — protects you from surprise storage bills.
-  // Plans with Infinity historyDays (scale, enterprise) are skipped entirely.
-  const plansWithRetention = (
-    Object.entries(PLANS) as [keyof typeof PLANS, { historyDays: number }][]
-  ).filter(([, config]) => isFinite(config.historyDays))
+  // We resolve each workspace's retention days dynamically, falling back to a 30-day window
+  // for expired trials to block unbounded accumulation, and capping deletions to 10 batches max.
+  const allWorkspaces = await db
+    .select({
+      id: workspaces.id,
+      plan: workspaces.plan,
+      trialEndsAt: workspaces.trialEndsAt,
+      subscriptionStatus: workspaces.subscriptionStatus,
+    })
+    .from(workspaces)
 
-  for (const [planKey, config] of plansWithRetention) {
-    const cutoff = subDays(today, config.historyDays)
+  const BATCH_SIZE = 1000
+  const MAX_BATCHES = 10
+  let batchesCount = 0
 
-    // Find workspace IDs on this plan
-    const affectedWorkspaces = await db
-      .select({ id: workspaces.id })
-      .from(workspaces)
-      .where(eq(workspaces.plan, planKey))
+  for (const ws of allWorkspaces) {
+    if (batchesCount >= MAX_BATCHES) break
 
-    if (affectedWorkspaces.length === 0) continue
+    // Calculate history limits dynamically
+    let historyDays = Infinity
+    if (ws.plan) {
+      historyDays = PLANS[ws.plan].historyDays
+    } else {
+      // If the trial has expired and they have no active subscription, restrict history
+      // to 30 days to save DB space.
+      const trialOver = ws.trialEndsAt && new Date() >= ws.trialEndsAt
+      const notSubscribed = !ws.subscriptionStatus || ws.subscriptionStatus === "canceled"
+      if (trialOver && notSubscribed) {
+        historyDays = 30
+      }
+    }
 
-    const workspaceIds = affectedWorkspaces.map((w) => w.id)
+    if (!isFinite(historyDays)) continue
 
-    const BATCH_SIZE = 1000
+    const cutoff = subDays(today, historyDays)
     let deletedCount = 0
+
     do {
+      if (batchesCount >= MAX_BATCHES) break
+
       const idsToDelete = await db
         .select({ id: codingSessions.id })
         .from(codingSessions)
         .where(
           and(
-            inArray(codingSessions.workspaceId, workspaceIds),
+            eq(codingSessions.workspaceId, ws.id),
             lt(codingSessions.endedAt, cutoff)
           )
         )
@@ -93,6 +112,7 @@ async function handler() {
         .where(inArray(codingSessions.id, idList))
 
       deletedCount = idList.length
+      batchesCount++
     } while (deletedCount === BATCH_SIZE)
   }
   // ────────────────────────────────────────────────────────────────────────────

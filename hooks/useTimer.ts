@@ -11,8 +11,9 @@ export function useTimer() {
   useEffect(() => {
     if (isRunning) {
       intervalRef.current = setInterval(() => {
+        if (!startTimeRef.current) return;
         setElapsed(
-          Math.floor((Date.now() - startTimeRef.current!.getTime()) / 1000),
+          Math.floor((Date.now() - startTimeRef.current.getTime()) / 1000),
         );
       }, 1000);
     } else {
@@ -38,8 +39,9 @@ export function useTimer() {
 
   function stop() {
     setIsRunning(false);
+    if (!startTimeRef.current) return null;
     return {
-      startedAt: startTimeRef.current!,
+      startedAt: startTimeRef.current,
       endedAt: new Date(),
       durationSeconds: elapsed,
     };

@@ -3,16 +3,13 @@
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
-import { createHash, randomBytes } from "crypto"
+import { randomBytes } from "crypto"
+import { hashKey } from "@/lib/auth/api-keys"
 import { eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError } from "@/lib/errors"
-
-function hashKey(rawKey: string): string {
-  return createHash("sha256").update(rawKey).digest("hex")
-}
 
 export const generateApiKey = safeAction(async (name: string) => {
   const session = await getSession()
@@ -29,7 +26,7 @@ export const generateApiKey = safeAction(async (name: string) => {
     throw new ValidationError("Name must be 100 characters or less.")
   }
 
-  const rawKey = `dp_${randomBytes(32).toString("hex")}`
+  const rawKey = `axiode_${randomBytes(32).toString("hex")}`
   const keyHash = hashKey(rawKey)
 
   await db.insert(apiKeys).values({

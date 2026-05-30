@@ -34,9 +34,9 @@ export async function POST(req: NextRequest) {
     const rawHeartbeats = Array.isArray(body) ? body : [body]
     const heartbeats = rawHeartbeats.map(normalizeHeartbeat)
 
-    for (const hb of heartbeats) {
-      await processHeartbeat(hb, apiKey.userId)
-    }
+    await Promise.all(
+      heartbeats.map((hb) => processHeartbeat(hb, apiKey.userId))
+    )
 
     return NextResponse.json({ ok: true })
   } catch (error) {

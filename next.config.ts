@@ -3,12 +3,6 @@ import type { NextConfig } from "next"
 
 const nextConfig = {
   poweredByHeader: false,
-  allowedDevOrigins: ["100.105.110.2"],
-  experimental: {
-    serverActions: {
-      bodySizeLimit: "6mb",
-    },
-  },
 } satisfies NextConfig
 
 export default withSentryConfig(nextConfig, {

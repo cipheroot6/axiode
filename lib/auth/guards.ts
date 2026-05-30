@@ -78,6 +78,11 @@ export async function requireWorkspaceRole(
   }
 
   if (cached) {
+    // If negative authorization cache hit (sentinel found), reject early without DB hits
+    if (cached.id === "none" || cached.role === "none" as Role) {
+      return { success: false, error: "Unauthorized or insufficient permissions" }
+    }
+
     const hasAccess = !allowedRoles || allowedRoles.length === 0 || allowedRoles.includes(cached.role)
     if (hasAccess) {
       return {
@@ -103,6 +108,12 @@ export async function requireWorkspaceRole(
   })
 
   if (!membership) {
+    // Cache the negative result in Redis (5-minute negative TTL)
+    try {
+      await redis.set(cacheKey, { id: "none", role: "none" }, { ex: 300 })
+    } catch (err) {
+      console.error("Failed to set negative cached membership in Redis:", err)
+    }
     return { success: false, error: "Unauthorized or insufficient permissions" }
   }
 

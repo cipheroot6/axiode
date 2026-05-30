@@ -1,5 +1,8 @@
 import type { EmailConfig, EmailUserConfig } from "@auth/core/providers/email"
 import { sendEmail } from "@/lib/email/client"
+import { db } from "@/lib/db"
+import { users } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
 
 export default function BrevoProvider(
   config?: Partial<EmailUserConfig>
@@ -9,8 +12,16 @@ export default function BrevoProvider(
     type: "email",
     name: "Email",
     from: process.env.EMAIL_FROM || "noreply@axiode.vercel.app",
-    maxAge: 60 * 60,
+    maxAge: 15 * 60,
     async sendVerificationRequest({ identifier: email, url }) {
+      const [existingUser] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1)
+
+      if (!existingUser) return
+
       await sendEmail({
         to: email,
         subject: "Sign in to Axiode",
@@ -44,7 +55,7 @@ function buildMagicLinkEmail(url: string): string {
                 Sign in to Axiode
               </h1>
               <p style="margin:0 0 32px;font-size:14px;color:#888;line-height:1.6;">
-                Click the button below to securely sign in. This link expires in 1 hour.
+                Click the button below to securely sign in. This link expires in 15 minutes.
               </p>
               <table cellpadding="0" cellspacing="0">
                 <tr>

@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm"
 import type { ApiKey } from "@/types/db"
 import { redis } from "@/lib/upstash/redis"
 
-function hashKey(rawKey: string): string {
+export function hashKey(rawKey: string): string {
   return createHash("sha256").update(rawKey).digest("hex")
 }
 

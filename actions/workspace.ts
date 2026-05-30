@@ -1,18 +1,21 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { workspaces, workspaceMembers, verificationTokens } from "@/lib/db/schema"
+import { randomBytes } from "crypto"
+import { workspaces, workspaceMembers } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
 import { createWorkspaceSchema } from "@/lib/validations/workspace"
 import { eq, and, ne } from "drizzle-orm"
 import { requireWorkspaceRole, invalidateWorkspaceMemberCache } from "@/lib/auth/guards"
 import { revalidatePath } from "next/cache"
-import { randomBytes } from "crypto"
-import { addDays, addMinutes } from "date-fns"
+import { addDays } from "date-fns"
 import { sendEmail } from "@/lib/email/client"
+import { buildOtpEmailTemplate } from "@/lib/email/templates"
 import { APP_URL, TRIAL } from "@/lib/constants"
 import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError, ForbiddenError, ConflictError } from "@/lib/errors"
+import { createSecureToken, validateSecureToken } from "@/lib/auth/otp"
+import { rateLimitByKey } from "@/lib/rate-limit"
 
 function slugify(text: string): string {
   return text
@@ -174,6 +177,9 @@ export const sendWorkspaceDeleteCode = safeAction(async (workspaceId: string) =>
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner"])
   if (!guard.success) throw new ForbiddenError(guard.error)
 
+  // SEC-14: Rate limit OTP sending to at most 5 attempts per hour per user
+  await rateLimitByKey(`otp:send:${guard.data.userId}`, 5, 3600)
+
   const session = await getSession()
   if (!session?.user?.email) throw new AuthError("Not authenticated.")
 
@@ -185,43 +191,23 @@ export const sendWorkspaceDeleteCode = safeAction(async (workspaceId: string) =>
 
   if (!workspace) throw new ValidationError("Workspace not found.")
 
-  // Generate a random 6-digit numeric OTP code
-  const code = Math.floor(100000 + Math.random() * 900000).toString()
-  const expires = addMinutes(new Date(), 15) // expires in 15 minutes
-
-  // Clean up any existing tokens for this email
-  await db
-    .delete(verificationTokens)
-    .where(eq(verificationTokens.identifier, email))
-
-  // Store verification token in db
-  await db
-    .insert(verificationTokens)
-    .values({
-      identifier: email,
-      token: code,
-      expires,
-    })
+  // Generate cryptographically secure 6-digit numeric OTP code
+  const code = await createSecureToken(email, "workspace-delete", {
+    isNumeric: true,
+    expiresInMinutes: 15,
+  })
 
   // Send verification code email
   await sendEmail({
     to: email,
-    subject: `Axiode Security - Delete Workspace: ${workspace.name}`,
-    html: `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background-color: #0a0a0b; color: #fafafa; border-radius: 16px; border: 1px solid #27272a;">
-        <h2 style="color: #ef4444; font-size: 22px; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.025em;">Verify Workspace Deletion Request</h2>
-        <p style="color: #a1a1aa; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">You have requested to permanently delete your Axiode workspace <strong>"${workspace.name}"</strong>. This action is extremely destructive and will delete all workspace members, project records, settings, and session logs forever.</p>
-        <p style="color: #a1a1aa; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">Please use the secure 6-digit verification code below to authorize this deletion request:</p>
-        
-        <div style="text-align: center; margin: 32px 0;">
-          <span style="display: inline-block; font-family: monospace; font-size: 36px; font-weight: 800; letter-spacing: 0.1em; color: #ef4444; padding: 12px 28px; border-radius: 12px; background-color: #141416; border: 1px solid #27272a; text-shadow: 0 0 10px rgba(239, 68, 68, 0.1);">${code}</span>
-        </div>
-        
-        <p style="color: #71717a; font-size: 13px; line-height: 1.5; margin-bottom: 24px;">This code will expire in <strong>15 minutes</strong>. If you did not initiate this workspace deletion, please secure your Axiode account settings immediately.</p>
-        <hr style="border: 0; border-top: 1px solid #27272a; margin-bottom: 20px;" />
-        <p style="color: #52525b; font-size: 12px; text-align: center; margin: 0;">Axiode Security Alerts</p>
-      </div>
-    `,
+    subject: `Delete Workspace - ${workspace.name}`,
+    html: buildOtpEmailTemplate(
+      "Authorize Workspace Deletion",
+      `You requested to delete the workspace <strong>${workspace.name}</strong>. Use the secure 6-digit verification code below to authorize this deletion.`,
+      code,
+      15,
+      "If you did not request this, your workspace is safe. You can safely ignore this email."
+    ),
   })
 
   return { success: true }
@@ -230,6 +216,9 @@ export const sendWorkspaceDeleteCode = safeAction(async (workspaceId: string) =>
 export const deleteWorkspace = safeAction(async (workspaceId: string, typedName: string, code: string) => {
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner"])
   if (!guard.success) throw new ForbiddenError(guard.error)
+
+  // SEC-06: Rate limit OTP verification attempts to at most 10 per hour per user
+  await rateLimitByKey(`otp:verify:${guard.data.userId}`, 10, 3600)
 
   const session = await getSession()
   if (!session?.user?.email) throw new AuthError("Not authenticated.")
@@ -247,56 +236,27 @@ export const deleteWorkspace = safeAction(async (workspaceId: string, typedName:
     throw new ValidationError("Workspace name does not match.")
   }
 
-  // 2. Verify OTP code
-  const trimmedCode = code.trim()
-  if (!trimmedCode) {
-    throw new ValidationError("Verification code is required.")
+  // 2. Verify OTP code within the namespace
+  const otpVerification = await validateSecureToken(email, code, "workspace-delete")
+  if (!otpVerification.success) {
+    throw new ValidationError(otpVerification.error || "Invalid or expired verification code.")
   }
 
-  const [storedToken] = await db
-    .select()
-    .from(verificationTokens)
-    .where(
-      and(
-        eq(verificationTokens.identifier, email),
-        eq(verificationTokens.token, trimmedCode)
-      )
-    )
-    .limit(1)
+  // 3. Fetch all members first before cascade deletion removes them
+  const members = await db
+    .select({ userId: workspaceMembers.userId })
+    .from(workspaceMembers)
+    .where(eq(workspaceMembers.workspaceId, workspaceId))
 
-  if (!storedToken) {
-    throw new ValidationError("Invalid or expired verification code.")
-  }
-
-  if (new Date() > storedToken.expires) {
-    await db
-      .delete(verificationTokens)
-      .where(
-        and(
-          eq(verificationTokens.identifier, email),
-          eq(verificationTokens.token, trimmedCode)
-        )
-      )
-    throw new ValidationError("Verification code has expired. Please request a new one.")
-  }
-
-  // Clean up used OTP code
-  await db
-    .delete(verificationTokens)
-    .where(
-      and(
-        eq(verificationTokens.identifier, email),
-        eq(verificationTokens.token, trimmedCode)
-      )
-    )
-
-  // 3. Delete workspace row (drizzle cascades deletion on dependent tables!)
+  // 4. Delete workspace row (drizzle cascades deletion on dependent tables!)
   await db
     .delete(workspaces)
     .where(eq(workspaces.id, workspaceId))
 
-  // Invalidate cache for the current user
-  await invalidateWorkspaceMemberCache(workspaceId, session.user.id)
+  // 5. Invalidate auth cache for ALL members in parallel!
+  await Promise.all(
+    members.map((m) => invalidateWorkspaceMemberCache(workspaceId, m.userId))
+  )
 
   revalidatePath("/dashboard")
   return { success: true }

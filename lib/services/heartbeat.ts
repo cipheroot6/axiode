@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers } from "@/lib/db/schema"
-import { eq, and, desc } from "drizzle-orm"
+import { eq, and, desc, asc } from "drizzle-orm"
 import { z } from "zod"
 import { ValidationError, NotFoundError } from "@/lib/errors"
 import { redis } from "@/lib/upstash/redis"
@@ -136,6 +136,7 @@ async function resolveWorkspaceId(userId: string): Promise<string> {
       .select({ workspaceId: workspaceMembers.workspaceId })
       .from(workspaceMembers)
       .where(eq(workspaceMembers.userId, userId))
+      .orderBy(asc(workspaceMembers.createdAt))
       .limit(1)
 
     if (!membership) {
@@ -172,7 +173,7 @@ async function setCachedSession(userId: string, session: IdeSessionCache): Promi
 }
 
 function buildSessionUpdate(hb: NormalizedHeartbeat, occurredAt: Date) {
-  return {
+  const update: Record<string, unknown> = {
     endedAt: occurredAt,
     language: hb.language,
     category: hb.category,
@@ -186,6 +187,11 @@ function buildSessionUpdate(hb: NormalizedHeartbeat, occurredAt: Date) {
     cursorPos: hb.cursorpos,
     linesInFile: hb.linesInFile,
   }
+
+  // Filter out any undefined fields to prevent unwanted update states or query compilation crashes
+  return Object.fromEntries(
+    Object.entries(update).filter(([, value]) => value !== undefined)
+  )
 }
 
 export async function processHeartbeat(
@@ -273,7 +279,7 @@ export async function processHeartbeat(
         source: "ide",
         durationSeconds: 0,
         startedAt: occurredAt,
-        // endedAt, language, category etc. come from buildSessionUpdate below
+        endedAt: occurredAt,
         ...buildSessionUpdate(hb, occurredAt),
       })
       .returning()

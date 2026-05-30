@@ -12,7 +12,7 @@ import { eq, and } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { encrypt } from "./token-encryption"
 import { redis } from "@/lib/upstash/redis"
-import { cookies } from "next/headers"
+import * as Sentry from "@sentry/nextjs"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: EncryptedDrizzleAdapter(db, {
@@ -23,7 +23,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   }),
   session: { strategy: "jwt" },
   secret: process.env.AUTH_SECRET,
-  trustHost: true,
   providers: [
     BrevoProvider(),
     GitHub({
@@ -75,7 +74,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async jwt({ token, user, req }: {
-      token: JWT & { id?: string }
+      token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
       user?: { id?: string }
       req?: {
         headers?: { get: (name: string) => string | null }
@@ -87,58 +86,53 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       
       const userId = (token.id as string) || (token.sub as string)
-      
-      if (userId) {
-        // Fetch fresh name and image — cached in Redis (5 min TTL)
-        const profileCacheKey = `axiode:user:${userId}:profile`
-        let profile: { name: string | null; image: string | null } | null = null
-        try {
-          profile = await redis.get<{ name: string | null; image: string | null }>(profileCacheKey)
-        } catch (err) {
-          console.error("Failed to read profile from Redis:", err)
-        }
+      if (!userId) return token
 
-        if (!profile) {
-          const [dbUser] = await db
-            .select({ name: users.name, image: users.image })
-            .from(users)
-            .where(eq(users.id, userId))
-            .limit(1)
-          if (dbUser) {
-            profile = dbUser
-            try {
-              await redis.set(profileCacheKey, profile, { ex: 300 })
-            } catch (err) {
-              console.error("Failed to write profile to Redis:", err)
-            }
-          }
+      // Resolve the browser's dynamic active_workspace_id
+      let currentActiveWorkspaceId: string | null = null
+      if (req && typeof req.headers?.get === 'function') {
+        const cookieHeader = req.headers.get("cookie");
+        if (cookieHeader) {
+          const match = cookieHeader.match(/active_workspace_id=([^;]+)/);
+          if (match) currentActiveWorkspaceId = match[1];
         }
+      } else if (req && req.cookies && typeof req.cookies.get === 'function') {
+        currentActiveWorkspaceId = req.cookies.get("active_workspace_id")?.value ?? null;
+      }
 
-        if (profile) {
-          token.name = profile.name
-          token.picture = profile.image
-        }
+      // Check if we already have the profile and correct role cached in the JWE cookie!
+      // If the cached activeWorkspaceId in the JWT matches the browser cookie, we return the JWT immediately with ZERO Redis/DB hits!
+      const isWorkspaceMatch = token.activeWorkspaceId === currentActiveWorkspaceId
+      if (token.name && token.picture && isWorkspaceMatch && token.role !== undefined) {
+        return token
+      }
 
-        let activeWorkspaceId: string | null | undefined = null
-        if (req && typeof req.headers?.get === 'function') {
-          const cookieHeader = req.headers.get("cookie");
-          if (cookieHeader) {
-            const match = cookieHeader.match(/active_workspace_id=([^;]+)/);
-            if (match) activeWorkspaceId = match[1];
-          }
-        } else if (req && req.cookies && typeof req.cookies.get === 'function') {
-          activeWorkspaceId = req.cookies.get("active_workspace_id")?.value;
+      // If we don't have the profile cached in JWT, fetch and cache it in the JWT
+      if (!token.name || !token.picture) {
+        const [dbUser] = await db
+          .select({ name: users.name, image: users.image })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1)
+        if (dbUser) {
+          token.name = dbUser.name
+          token.picture = dbUser.image
         }
+      }
+
+      // If there's a workspace mismatch or role is not set, resolve the new role
+      if (!isWorkspaceMatch || token.role === undefined) {
+        const activeWorkspaceId = currentActiveWorkspaceId
         
         const cacheKey = activeWorkspaceId
           ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
           : `axiode:user:${userId}:active-role`
-        
+
         let role: string | null = null
         try {
           role = await redis.get<string>(cacheKey)
         } catch (err) {
-          console.error("Failed to read role from Redis:", err)
+          console.error("Failed to read role from Redis in JWT callback:", err)
         }
 
         if (role === null) {
@@ -157,70 +151,63 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             })
           }
           role = membership?.role ?? null
+          // Cache the negative/positive authorization in Redis using the __none__ sentinel
           try {
-            await redis.set(cacheKey, role, { ex: 3600 })
+            await redis.set(cacheKey, role ?? "__none__", { ex: 3600 })
           } catch (err) {
             console.error("Failed to write role to Redis:", err)
           }
         }
+
+        // Standardize Sentinel Role caching
+        if (role === "__none__") {
+          role = null
+        }
+
         token.role = role
+        token.activeWorkspaceId = activeWorkspaceId || undefined
       }
+
       return token
     },
-    async session({ session, token }: { session: Session; token: JWT }) {
+    async session({ session, token }: { session: Session; token: JWT & { activeWorkspaceId?: string; role?: string | null } }) {
       const userId = (token?.id as string) || (token?.sub as string)
       if (userId) {
         session.user.id = userId
         session.user.name = token.name as string | null
         session.user.image = token.picture as string | null
-
-        // Fetch fresh role dynamically from Redis/DB instead of trusting JWE token.role
-        let activeWorkspaceId: string | null = null
-        try {
-          const cookieStore = await cookies()
-          activeWorkspaceId = cookieStore.get("active_workspace_id")?.value ?? null
-        } catch {
-          // cookies() can fail in static generation or non-request contexts
-        }
-
-        const cacheKey = activeWorkspaceId
-          ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
-          : `axiode:user:${userId}:active-role`
-
-        let role: string | null = null
-        try {
-          role = await redis.get<string>(cacheKey)
-        } catch (err) {
-          console.error("Failed to read role from Redis in session callback:", err)
-        }
-
-        if (role === null) {
-          let membership
-          if (activeWorkspaceId) {
-            membership = await db.query.workspaceMembers.findFirst({
-              where: and(
-                eq(workspaceMembers.userId, userId),
-                eq(workspaceMembers.workspaceId, activeWorkspaceId)
-              ),
-            })
-          }
-          if (!membership) {
-            membership = await db.query.workspaceMembers.findFirst({
-              where: eq(workspaceMembers.userId, userId),
-            })
-          }
-          role = membership?.role ?? null
-          try {
-            await redis.set(cacheKey, role, { ex: 3600 })
-          } catch (err) {
-            console.error("Failed to write role to Redis in session callback:", err)
-          }
-        }
-        session.user.role = role
+        session.user.role = token.role as string | null
       }
       return session
     },
     async signIn({ user, account }) {
+      // ── OAuth Account Takeover Prevention ──────────────────────────────
+      // Block OAuth sign-in from linking to an existing account with an
+      // unverified email. This prevents the attack where:
+      //   1. Attacker creates credentials account with victim@example.com
+      //   2. Victim signs in with OAuth (GitHub/Google) using that email
+      //   3. allowDangerousEmailAccountLinking would merge into attacker's account
+      //
+      // We only block when the existing account is unverified (credential-only).
+      // OAuth-created accounts always have emailVerified set by the adapter.
+      if (
+        account?.provider !== "credentials" &&
+        user.email
+      ) {
+        const [existingUser] = await db
+          .select({ id: users.id, emailVerified: users.emailVerified, password: users.password })
+          .from(users)
+          .where(eq(users.email, user.email))
+          .limit(1)
+
+        // If the existing account has an unverified email AND was created via
+        // credentials (has a password hash), block the OAuth link attempt.
+        // This means the attacker squatted the email — don't let OAuth merge into it.
+        if (existingUser && !existingUser.emailVerified && existingUser.password) {
+          return false // Blocks sign-in — NextAuth redirects to error page
+        }
+      }
+
       if (account?.provider === "github" && account.access_token && user.id) {
         try {
           const encryptedToken = await encrypt(account.access_token)
@@ -240,9 +227,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               },
             })
         } catch (e: unknown) {
-          // This will throw a foreign key error for brand new users because NextAuth fires signIn
-          // before inserting the user into the database. We can safely swallow this error.
-          console.error("Failed to insert github connection during signIn (expected for new users):", (e as Error).message)
+          const errMsg = (e as Error).message || ""
+          if (errMsg.includes("foreign key constraint") || errMsg.includes("violates foreign key")) {
+            console.error("Failed to insert github connection during signIn (expected for new users):", errMsg)
+          } else {
+            console.error("Unexpected error inserting github connection:", e)
+            Sentry.captureException(e)
+          }
         }
       }
 
@@ -255,6 +246,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .where(eq(users.id, user.id))
         } catch (e: unknown) {
           console.error("Failed to update user profile picture during signIn:", (e as Error).message)
+          Sentry.captureException(e)
         }
       }
 

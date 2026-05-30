@@ -10,7 +10,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core"
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 
 // ── Enums ───────────────────────────────────────────────────────────────────
 export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "enterprise"])
@@ -77,9 +77,10 @@ export const verificationTokens = pgTable(
   {
     identifier: text("identifier").notNull(),
     token: text("token").notNull(),
+    purpose: text("purpose").default("email-verify").notNull(),
     expires: timestamp("expires").notNull(),
   },
-  (vt) => [primaryKey({ columns: [vt.identifier, vt.token] })]
+  (vt) => [primaryKey({ columns: [vt.identifier, vt.token, vt.purpose] })]
 )
 
 // ── Workspaces ──────────────────────────────────────────────────────────────
@@ -121,17 +122,26 @@ export const workspaceMembers = pgTable(
   ]
 )
 
-export const workspaceInvites = pgTable("workspace_invites", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  workspaceId: uuid("workspace_id")
-    .notNull()
-    .references(() => workspaces.id, { onDelete: "cascade" }),
-  email: text("email").notNull(),
-  token: text("token").notNull().unique(),
-  role: roleEnum("role").default("developer").notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-})
+export const workspaceInvites = pgTable(
+  "workspace_invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    token: text("token").notNull().unique(),
+    role: roleEnum("role").default("developer").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("workspace_invites_workspace_email_idx").on(
+      table.workspaceId,
+      table.email
+    ),
+  ]
+)
 
 // ── Coding sessions ─────────────────────────────────────────────────────────
 export const codingSessions = pgTable("coding_sessions", {
@@ -214,7 +224,9 @@ export const githubEvents = pgTable(
   },
   (table) => [
     // Prevents duplicate events on re-sync — onConflictDoNothing requires this
-    uniqueIndex("github_events_user_sha_idx").on(table.userId, table.sha),
+    uniqueIndex("github_events_user_sha_idx")
+      .on(table.userId, table.sha)
+      .where(sql`sha IS NOT NULL`),
   ]
 )
 

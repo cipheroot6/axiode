@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { workspaceMembers, workspaces } from "@/lib/db/schema"
+import { workspaceMembers } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import {
   getActivityHeatmap,
@@ -12,11 +12,8 @@ import {
   getAgentBreakdown,
 } from "@/lib/db/queries/analytics"
 import { ActivityLineChart, LanguagePieChart, ProjectBarChart } from "@/components/charts"
-import { ExportButton } from "@/components/analytics"
 import { AICodingCard } from "@/components/dashboard/AICodingCard"
-import { canExportData } from "@/lib/permissions"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { subDays } from "date-fns"
 
 export default async function AnalyticsPage() {
   const session = await getSession()
@@ -29,16 +26,6 @@ export default async function AnalyticsPage() {
     where: eq(workspaceMembers.userId, userId),
   })
   if (!membership) redirect("/onboarding")
-
-  const workspace = await db.query.workspaces.findFirst({
-    where: eq(workspaces.id, membership.workspaceId),
-  })
-
-  const plan = workspace?.plan
-  const canExport = !!(plan && canExportData(plan))
-
-  const to = new Date()
-  const from = subDays(to, 30)
 
   const [heatmap, languages, projects, aiStats, aiTrend, agentBreakdown] =
     await Promise.all([
@@ -55,14 +42,6 @@ export default async function AnalyticsPage() {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-3xl font-extrabold tracking-tight text-white">Analytics</h1>
-          <div className="shrink-0">
-            <ExportButton
-              workspaceId={membership.workspaceId}
-              from={from}
-              to={to}
-              canExport={canExport}
-            />
-          </div>
         </div>
         <p className="text-sm text-muted-foreground/60 font-medium pr-2 sm:pr-0">
           Explore your coding language distribution, active project breakdowns, and historical development trends.

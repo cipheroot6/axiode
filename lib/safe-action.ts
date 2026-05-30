@@ -38,9 +38,25 @@ function isNextRedirect(error: unknown): boolean {
  */
 export function safeAction<T, Args extends unknown[]>(
   fn: (...args: Args) => Promise<T>,
+  actionName?: string
 ): (...args: Args) => Promise<ActionResult<T>> {
   return async (...args: Args): Promise<ActionResult<T>> => {
     try {
+      // Enforce a strict request payload size check (max 50KB) on arguments
+      // to protect the server from memory exhaustion / DoS attacks
+      try {
+        const payloadStr = JSON.stringify(args)
+        if (payloadStr.length > 50 * 1024) {
+          return {
+            success: false,
+            error: "Payload size limit exceeded (max 50KB).",
+            code: "PAYLOAD_TOO_LARGE",
+          }
+        }
+      } catch (e) {
+        console.error("Failed to stringify safeAction arguments:", e)
+      }
+
       const data = await fn(...args)
       // If the action already returned an error shape, pass it through
       if (
@@ -60,8 +76,10 @@ export function safeAction<T, Args extends unknown[]>(
         return { success: false, error: error.message, code: error.code }
       }
 
-      console.error("Unhandled server action error:", error)
-      Sentry.captureException(error)
+      console.error(`Unhandled server action error${actionName ? ` in ${actionName}` : ''}:`, error)
+      Sentry.captureException(error, {
+        tags: { action: actionName || "unknown" }
+      })
       return {
         success: false,
         error: "An unexpected error occurred. Please try again.",

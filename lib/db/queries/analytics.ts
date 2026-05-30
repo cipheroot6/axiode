@@ -2,13 +2,15 @@ import { db } from "@/lib/db"
 import { codingSessions } from "@/lib/db/schema"
 import { eq, and, gte, sql } from "drizzle-orm"
 import { subDays } from "date-fns"
+import { isValidTimezone } from "@/lib/utils"
 
-export async function getActivityHeatmap(userId: string, days: number) {
+export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
 
   const sessions = await db
     .select({
-      date: sql<string>`DATE(started_at)`,
+      date: sql<string>`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
       totalSeconds: sql<number>`SUM(duration_seconds)`,
     })
     .from(codingSessions)
@@ -18,7 +20,7 @@ export async function getActivityHeatmap(userId: string, days: number) {
         gte(codingSessions.startedAt, since)
       )
     )
-    .groupBy(sql`DATE(started_at)`)
+    .groupBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
 
   return sessions
 }
@@ -44,13 +46,14 @@ export async function getLanguageBreakdown(userId: string, days: number) {
   return breakdown
 }
 
-export async function getCodingStreak(userId: string): Promise<number> {
+export async function getCodingStreak(userId: string, timezone: string = "UTC"): Promise<number> {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const sessions = await db
-    .select({ date: sql<string>`DATE(started_at)` })
+    .select({ date: sql<string>`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})` })
     .from(codingSessions)
     .where(eq(codingSessions.userId, userId))
-    .groupBy(sql`DATE(started_at)`)
-    .orderBy(sql`DATE(started_at) DESC`)
+    .groupBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
+    .orderBy(sql`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) DESC`)
     .limit(365)
 
   if (sessions.length === 0) {
@@ -208,12 +211,13 @@ export async function getAICodingStats(userId: string, days: number) {
   }
 }
 
-export async function getAITrend(userId: string, days: number) {
+export async function getAITrend(userId: string, days: number, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
 
   const rows = await db
     .select({
-      date: sql<string>`DATE(ended_at)`,
+      date: sql<string>`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
       aiLines: sql<number>`COALESCE(SUM(ai_line_changes), 0)`,
       humanLines: sql<number>`COALESCE(SUM(human_line_changes), 0)`,
     })
@@ -224,8 +228,8 @@ export async function getAITrend(userId: string, days: number) {
         gte(codingSessions.startedAt, since)
       )
     )
-    .groupBy(sql`DATE(ended_at)`)
-    .orderBy(sql`DATE(ended_at)`)
+    .groupBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
+    .orderBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
 
   return rows.map((r) => ({
     date: r.date,
@@ -261,7 +265,8 @@ export async function getAgentBreakdown(userId: string, days: number) {
   }))
 }
 
-export async function getEditorActivity(userId: string, days: number) {
+export async function getEditorActivity(userId: string, days: number, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
 
   const [pluginBreakdown, entityTypeBreakdown, writeRatio] = await Promise.all([
@@ -299,7 +304,7 @@ export async function getEditorActivity(userId: string, days: number) {
 
     db
       .select({
-        date: sql<string>`DATE(ended_at)`,
+        date: sql<string>`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`,
         writeHeartbeats: sql<number>`COALESCE(SUM(CASE WHEN is_write THEN 1 ELSE 0 END), 0)`,
         totalHeartbeats: sql<number>`COUNT(*)`,
       })
@@ -310,8 +315,8 @@ export async function getEditorActivity(userId: string, days: number) {
           gte(codingSessions.startedAt, since)
         )
       )
-      .groupBy(sql`DATE(ended_at)`)
-      .orderBy(sql`DATE(ended_at)`),
+      .groupBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`)
+      .orderBy(sql`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone})`),
   ])
 
   return {
@@ -333,6 +338,8 @@ export async function getEditorActivity(userId: string, days: number) {
 }
 
 export async function getOffHoursWork(workspaceId: string, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+
   const rows = await db
     .select({
       count: sql<number>`COUNT(*)`,
@@ -343,9 +350,9 @@ export async function getOffHoursWork(workspaceId: string, timezone: string = "U
       and(
         eq(codingSessions.workspaceId, workspaceId),
         sql`(
-          EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) IN (0, 6)
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) < 9
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}) >= 17
+          EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
         )`
       )
     )
@@ -357,9 +364,11 @@ export async function getOffHoursWork(workspaceId: string, timezone: string = "U
 }
 
 export async function getTrialInsights(workspaceId: string, timezone: string = "UTC") {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+
   const [micro, offHours, devCountResult] = await Promise.all([
     getMicroSessions(workspaceId),
-    getOffHoursWork(workspaceId, timezone),
+    getOffHoursWork(workspaceId, safeTimezone),
     db
       .select({ value: sql<number>`COUNT(DISTINCT user_id)` })
       .from(codingSessions)

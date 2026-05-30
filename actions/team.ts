@@ -38,28 +38,30 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
       throw new ForbiddenError("Only the primary owner can transfer workspace ownership.")
     }
 
-    // Transfer ownership sequentially since neon-http does not support transactions
-    // 1. Promote target user to primary_owner
-    await db
-      .update(workspaceMembers)
-      .set({ role: "primary_owner" })
-      .where(
-        and(
-          eq(workspaceMembers.workspaceId, workspaceId),
-          eq(workspaceMembers.userId, targetUserId)
+    // Wrap the ownership transfer atomically inside a database transaction
+    await db.transaction(async (tx) => {
+      // 1. Promote target user to primary_owner
+      await tx
+        .update(workspaceMembers)
+        .set({ role: "primary_owner" })
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, targetUserId)
+          )
         )
-      )
 
-    // 2. Demote initiating primary owner to co_owner
-    await db
-      .update(workspaceMembers)
-      .set({ role: "co_owner" })
-      .where(
-        and(
-          eq(workspaceMembers.workspaceId, workspaceId),
-          eq(workspaceMembers.userId, membership.userId)
+      // 2. Demote initiating primary owner to co_owner
+      await tx
+        .update(workspaceMembers)
+        .set({ role: "co_owner" })
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, membership.userId)
+          )
         )
-      )
+    })
 
     await invalidateWorkspaceMemberCache(workspaceId, targetUserId)
     await invalidateWorkspaceMemberCache(workspaceId, membership.userId)

@@ -1,7 +1,7 @@
 "use server"
 
 import { createCheckout, configureLemonSqueezy } from "@/lib/lemonsqueezy/client"
-import { LS_PLANS } from "@/lib/lemonsqueezy/plans"
+import { PLANS } from "@/lib/constants"
 import { db } from "@/lib/db"
 import { workspaces } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
@@ -26,9 +26,13 @@ export const createCheckoutSession = safeAction(async (workspaceId: string, plan
 
   configureLemonSqueezy()
 
-  const plan = LS_PLANS[planKey]
+  const planData = Object.entries(PLANS).find(([key]) => key === planKey)
+  if (!planData) {
+    throw new ValidationError("Invalid plan selected")
+  }
+  const variantId = Number(planData[1].variantId)
 
-  if (!plan.variantId || isNaN(plan.variantId)) {
+  if (!variantId || isNaN(variantId)) {
     throw new ValidationError("Billing not configured — missing variant ID")
   }
 
@@ -37,7 +41,7 @@ export const createCheckoutSession = safeAction(async (workspaceId: string, plan
 
   const checkout = await createCheckout(
     storeId,
-    String(plan.variantId),
+    String(variantId),
     {
       checkoutData: {
         email: user.email ?? undefined,

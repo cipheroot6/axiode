@@ -1,9 +1,10 @@
 import { db } from "@/lib/db"
-import { users, verificationTokens } from "@/lib/db/schema"
-import { eq, and } from "drizzle-orm"
+import { users } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { CheckCircle2, XCircle } from "lucide-react"
+import { validateSecureToken } from "@/lib/auth/otp"
 
 export const metadata = {
   title: "Verify Email - Axiode",
@@ -26,16 +27,9 @@ export default async function VerifyEmailPage({ searchParams }: PageProps) {
     return <ErrorState message="Missing verification details." />
   }
 
-  // Look up token
-  const vt = await db.query.verificationTokens.findFirst({
-    where: and(
-      eq(verificationTokens.identifier, email),
-      eq(verificationTokens.token, token)
-    ),
-  })
-
-  if (!vt || new Date() > new Date(vt.expires)) {
-    return <ErrorState message="The verification link has expired or is invalid." />
+  const otpVerification = await validateSecureToken(email, token, "email-verify")
+  if (!otpVerification.success) {
+    return <ErrorState message={otpVerification.error || "The verification link has expired or is invalid."} />
   }
 
   // Update user verified state
@@ -43,16 +37,6 @@ export default async function VerifyEmailPage({ searchParams }: PageProps) {
     .update(users)
     .set({ emailVerified: new Date() })
     .where(eq(users.email, email))
-
-  // Clean up token
-  await db
-    .delete(verificationTokens)
-    .where(
-      and(
-        eq(verificationTokens.identifier, email),
-        eq(verificationTokens.token, token)
-      )
-    )
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-4 bg-black text-white relative overflow-hidden select-none">
