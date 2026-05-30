@@ -23,7 +23,7 @@ import {
 } from "lucide-react"
 import { GithubIcon as Github } from "@/components/shared/github-icon"
 import { ConnectGitHubButton } from "@/components/shared/connect-github-button"
-import { SyncNowButton } from "@/components/shared"
+import { SyncNowButton, DisconnectGitHubButton } from "@/components/shared"
 
 export default async function GitHubPage() {
   const session = await getSession()
@@ -175,8 +175,9 @@ export default async function GitHubPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex justify-start">
+                  <div className="flex justify-start gap-3">
                     <ConnectGitHubButton />
+                    {connection && <DisconnectGitHubButton />}
                   </div>
                 </div>
               )}
@@ -188,7 +189,10 @@ export default async function GitHubPage() {
                   <p className="text-xs font-semibold text-white/80">Need to trigger manual synchronization?</p>
                   <p className="text-[10px] text-muted-foreground">This pulls the latest commits across active repositories.</p>
                 </div>
-                <SyncNowButton />
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <DisconnectGitHubButton />
+                  <SyncNowButton />
+                </div>
               </CardFooter>
             )}
           </Card>
