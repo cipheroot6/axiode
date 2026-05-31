@@ -81,7 +81,7 @@ export function Problem() {
         <div className="mt-10 flex flex-col items-center justify-center gap-2 text-sm text-white/30 sm:flex-row">
           <span>Want the full data?</span>
           <Link
-            href="https://medium.com/@axiode/agency-profit-leak-2026"
+            href="https://medium.com/@cipheroot00/why-a-third-of-your-billable-hours-never-get-invoiced-3ea9305de191"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-white/50 underline-offset-4 transition hover:text-white hover:underline"

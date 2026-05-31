@@ -6,8 +6,8 @@
  *
  * Session design (US business hours in UTC):
  *   - Main sessions:  16-20 UTC (9am-1pm PST, 12pm-4pm EST), weekdays only
- *   - Micro-sessions:  5-8/dev (180-840s), 16-18 UTC, weekdays
- *   - Off-hours:       1-3/dev (30min-2h), weekends or early/late weekday
+ *   - Micro-sessions:  6-10/dev (180-780s), 16-18 UTC, weekdays
+ *   - Off-hours:       0-2/dev (30min-1h), weekends or early/late weekday
  *
  * Usage: node --import ./scripts/test-loader.js --experimental-strip-types scripts/seed-scale.ts
  */
@@ -195,7 +195,7 @@ function generateMicroSessions(
   const categories = ["debugging", "code reviewing", "debugging", "coding"]
 
   for (let i = 0; i < count; i++) {
-    const secs = 180 + Math.floor(Math.random() * 660)
+    const secs = 180 + Math.floor(Math.random() * 600) // 3-13 min
     const dayOffset = Math.floor(Math.random() * 5)
     const hour = 16 + Math.floor(Math.random() * 3) // 16-18 UTC
     const minute = Math.floor(Math.random() * 4) * 15
@@ -238,7 +238,7 @@ function generateOffHoursSessions(
   const categories = ["debugging", "coding", "building"]
 
   for (let i = 0; i < count; i++) {
-    const secs = 1800 + Math.floor(Math.random() * 5400)
+    const secs = 1800 + Math.floor(Math.random() * 1800) // 30min-1h
     const isWeekend = Math.random() < 0.6
     let dayOffset: number
     let hour: number
@@ -390,12 +390,12 @@ async function main() {
     for (const s of sessions) await db.insert(schema.codingSessions).values(s)
     totalSessions += sessions.length
 
-    const microCount = 5 + Math.floor(Math.random() * 4)
+    const microCount = 6 + Math.floor(Math.random() * 5)
     const microSessions = generateMicroSessions(user.id, workspace.id, project, language, !isCoOwner, microCount)
     for (const s of microSessions) await db.insert(schema.codingSessions).values(s)
     totalSessions += microSessions.length
 
-    const offCount = 1 + Math.floor(Math.random() * 2)
+    const offCount = Math.floor(Math.random() * 3) // 0-2
     const offSessions = generateOffHoursSessions(user.id, workspace.id, project, language, !isCoOwner, offCount)
     for (const s of offSessions) await db.insert(schema.codingSessions).values(s)
     totalSessions += offSessions.length

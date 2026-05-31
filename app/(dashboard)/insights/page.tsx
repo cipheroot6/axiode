@@ -22,11 +22,10 @@ export default async function InsightsPage() {
   if (!membership) redirect("/dashboard")
 
   const headersList = await headers()
-  const timezone = headersList.get("x-vercel-ip-timezone") || "UTC"
+  const timezone = headersList.get("x-vercel-ip-timezone") || "America/New_York"
   const insights = await getBillingInsights(membership.workspaceId, timezone)
 
-  const totalHighRiskSeconds =
-    insights.microSessions.totalSeconds + insights.offHoursWork.totalSeconds
+  const totalHighRiskSeconds = insights.totalHighRiskSeconds
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">

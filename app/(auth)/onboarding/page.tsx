@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
   Rocket,
@@ -307,6 +307,15 @@ export default function OnboardingPage() {
             }`}
           />
         ))}
+      </div>
+
+      <div className="flex justify-center pt-4">
+        <button
+          onClick={() => signOut({ callbackUrl: "/" })}
+          className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60 hover:text-white transition-colors"
+        >
+          Sign Out & Cancel
+        </button>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ const links = {
   Resources: [
     {
       label: "Industry Research",
-      href: "https://medium.com/@axiode/agency-profit-leak-2026",
+      href: "https://medium.com/@cipheroot00/why-a-third-of-your-billable-hours-never-get-invoiced-3ea9305de191",
       external: true,
     },
     { label: "FAQ", href: "#faq" },

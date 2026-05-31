@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
-import { eq, and, gte, sql, desc, lt, inArray, SQL } from "drizzle-orm"
+import { eq, and, gte, sql, desc, lt, inArray, SQL, or } from "drizzle-orm"
 import { subDays, subMinutes } from "date-fns"
 import { isValidTimezone } from "@/lib/utils"
 
@@ -348,7 +348,7 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   const lastWeekSince = subDays(new Date(), 14)
   const lastWeekUntil = subDays(new Date(), 7)
 
-  const [totalsResult, microResult, offHoursResult, lastWeekResult] = await Promise.all([
+  const [totalsResult, microResult, offHoursResult, lastWeekResult, highRiskResult] = await Promise.all([
     db
       .select({
         totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
@@ -389,9 +389,9 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, since),
           sql`(
-            EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
-            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
-            OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
+            EXTRACT(DOW FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) IN (0, 6)
+            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) < 9
+            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) >= 17
           )`
         )
       ),
@@ -406,6 +406,29 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, lastWeekSince),
           lt(codingSessions.startedAt, lastWeekUntil)
+        )
+      ),
+
+    db
+      .select({
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since),
+          or(
+            and(
+              lt(codingSessions.durationSeconds, MICRO_THRESHOLD),
+              sql`${codingSessions.durationSeconds} > 0`
+            ),
+            sql`(
+              EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
+              OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
+              OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
+            )`
+          )
         )
       ),
   ])
@@ -436,6 +459,7 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
       count: Number(offHoursStats?.count ?? 0),
       totalSeconds: Number(offHoursStats?.totalSeconds ?? 0),
     },
+    totalHighRiskSeconds: Number(highRiskResult[0]?.totalSeconds ?? 0),
   }
 }
 

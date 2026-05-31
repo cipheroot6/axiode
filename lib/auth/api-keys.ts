@@ -1,6 +1,6 @@
 import { type NextRequest, after } from "next/server"
 import { db } from "@/lib/db"
-import { apiKeys } from "@/lib/db/schema"
+import { apiKeys, users } from "@/lib/db/schema"
 import { createHash } from "crypto"
 import { eq } from "drizzle-orm"
 import type { ApiKey } from "@/types/db"
@@ -45,26 +45,40 @@ export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
 
   // 1. Try checking the cache
   try {
-    const cached = await redis.get<ApiKey>(cacheKey)
+    const cached = await redis.get<ApiKey & { _userVerifiedAt?: number }>(cacheKey)
     if (cached) {
       const now = new Date()
-      if (!cached.lastUsedAt || now.getTime() - new Date(cached.lastUsedAt).getTime() > 5 * 60 * 1000) {
-        after(async () => {
-          try {
-            await db
-              .update(apiKeys)
-              .set({ lastUsedAt: now })
-              .where(eq(apiKeys.id, cached.id))
-            
-            // Update cached record with new timestamp
-            cached.lastUsedAt = now
-            await redis.set(cacheKey, cached, { ex: 86400 })
-          } catch (err) {
-            console.error("Failed to update API key lastUsedAt in background:", err)
-          }
+      const verifiedAt = cached._userVerifiedAt ?? 0
+      const needsUserCheck = now.getTime() - verifiedAt > 60 * 60 * 1000 // re-verify once per hour
+
+      if (needsUserCheck) {
+        const userExists = await db.query.users.findFirst({
+          where: eq(users.id, cached.userId),
+          columns: { id: true },
         })
+        if (!userExists) {
+          await redis.del(cacheKey).catch(() => null)
+          // fall through to DB check below
+        } else {
+          cached._userVerifiedAt = now.getTime()
+          await redis.set(cacheKey, cached, { ex: 86400 }).catch(() => null)
+          return cached
+        }
+      } else {
+        // Cache is fresh and user was recently verified — skip DB entirely
+        if (!cached.lastUsedAt || now.getTime() - new Date(cached.lastUsedAt).getTime() > 5 * 60 * 1000) {
+          after(async () => {
+            try {
+              await db.update(apiKeys).set({ lastUsedAt: now }).where(eq(apiKeys.id, cached.id))
+              cached.lastUsedAt = now
+              await redis.set(cacheKey, cached, { ex: 86400 })
+            } catch (err) {
+              console.error("Failed to update API key lastUsedAt in background:", err)
+            }
+          })
+        }
+        return cached
       }
-      return cached
     }
   } catch (err) {
     console.error("Failed to read API key cache, falling back to database:", err)
@@ -77,9 +91,13 @@ export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
 
   if (!key) return null
 
-  // 3. Populate cache (TTL: 24 hours)
+  // 3. Populate cache (TTL: 24 hours) + reverse lookup for invalidation
   try {
     await redis.set(cacheKey, key, { ex: 86400 })
+    // Store reverse mapping: userId → set of api key cache keys
+    // Used to efficiently invalidate all keys for a user without redis.keys() scan
+    await redis.sadd(`axiode:userid:${key.userId}:apikey-cache-keys`, cacheKey)
+    await redis.expire(`axiode:userid:${key.userId}:apikey-cache-keys`, 86400)
   } catch (err) {
     console.error("Failed to write API key to cache:", err)
   }

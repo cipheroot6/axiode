@@ -91,16 +91,22 @@ export async function syncUserGitHub(userId: string) {
         if (repoPushedAt < connection.lastSyncedAt) continue
       }
 
-      await qstash.publishJSON({
-        url: `${APP_URL}/api/worker/github-sync-repo`,
-        body: {
-          userId,
-          owner: repo.owner.login,
-          repoName: repo.name,
-          language: repo.language ?? null,
-          since,
-        },
-      })
+      try {
+        await qstash.publishJSON({
+          url: `${APP_URL}/api/worker/github-sync-repo`,
+          body: {
+            userId,
+            owner: repo.owner.login,
+            repoName: repo.name,
+            language: repo.language ?? null,
+            since,
+          },
+        })
+      } catch (qstashError) {
+        console.error(`Failed to publish QStash job for repo ${repo.name}:`, qstashError)
+        // We do NOT throw here. If one job fails to queue (e.g., QStash token is invalid), 
+        // we shouldn't tear down the entire GitHub connection.
+      }
     }
 
     // Safely update lastSyncedAt once all jobs have been queued

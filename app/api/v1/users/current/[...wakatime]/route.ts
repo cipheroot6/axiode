@@ -160,7 +160,11 @@ export async function POST(
     const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as { time: number }).time - (b as { time: number }).time)
     const heartbeats = sorted.map(normalizeHeartbeat)
 
-    await Promise.all(heartbeats.map(hb => processHeartbeat(hb, apiKey.userId)))
+    // Process sequentially — concurrent writes to the same user's session cache
+    // cause race conditions and duplicate sessions
+    for (const hb of heartbeats) {
+      await processHeartbeat(hb, apiKey.userId)
+    }
 
     // wakatime-cli expects a response with a `data.id` field.
     // Without it the CLI logs errors, though heartbeats still go through.

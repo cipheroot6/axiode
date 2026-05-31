@@ -287,27 +287,44 @@ export async function processHeartbeat(
       lastDbWriteAt: nowMs,
     }
   } else {
-    const [newSession] = await db
-      .insert(codingSessions)
-      .values({
-        userId,
-        workspaceId,
-        project: inferredProject ?? null,
-        source: "ide",
-        durationSeconds: 0,
-        startedAt: occurredAt,
-        endedAt: occurredAt,
-        ...buildSessionUpdate(hb, occurredAt),
-      })
-      .returning()
+    try {
+      const [newSession] = await db
+        .insert(codingSessions)
+        .values({
+          userId,
+          workspaceId,
+          project: inferredProject ?? null,
+          source: "ide",
+          durationSeconds: 0,
+          startedAt: occurredAt,
+          endedAt: occurredAt,
+          ...buildSessionUpdate(hb, occurredAt),
+        })
+        .returning()
 
-    cachedSession = {
-      id: newSession.id,
-      startedAt: occurredAt.getTime(),
-      endedAt: occurredAt.getTime(),
-      language: hb.language ?? null,
-      project: inferredProject ?? null,
-      lastDbWriteAt: occurredAt.getTime(),
+      cachedSession = {
+        id: newSession.id,
+        startedAt: occurredAt.getTime(),
+        endedAt: occurredAt.getTime(),
+        language: hb.language ?? null,
+        project: inferredProject ?? null,
+        lastDbWriteAt: occurredAt.getTime(),
+      }
+    } catch (err: any) {
+      // Foreign key violation — userId doesn't exist in users table.
+      // This means the API key cache has a stale userId. Invalidate it.
+      if (err?.cause?.code === "23503" || err?.code === "23503") {
+        console.error(`processHeartbeat: userId ${userId} not in users table — invalidating API key cache`)
+        // Use a reverse lookup key set during API key validation instead of scanning all keys
+        const reverseKey = `axiode:userid:${userId}:apikey-cache-keys`
+        const cacheKeys = await redis.smembers(reverseKey).catch(() => [])
+        if (cacheKeys.length > 0) {
+          await redis.del(...cacheKeys).catch(() => null)
+          await redis.del(reverseKey).catch(() => null)
+        }
+        return
+      }
+      throw err
     }
   }
 
