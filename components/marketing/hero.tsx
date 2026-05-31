@@ -11,19 +11,34 @@ export function Hero() {
   const parsedDevs = parseFloat(devs) || 0;
   const parsedRate = parseFloat(rate) || 0;
 
-  const weeklyPerDevFormatted =
-    devs && rate
-      ? Math.round(parsedRate * 13.2).toLocaleString("en-US")
-      : null;
+  // Constants
+  const TOTAL_WEEKLY_HOURS = 40;
+  const LEAK_PERCENTAGE = 0.33;
+  const WEEKS_PER_YEAR = 50;
+  const AXIODE_RECOVERY_MULTIPLIER = 0.166;
 
-  const annualPerDevFormatted =
-    devs && rate
-      ? Math.round(parsedRate * 660).toLocaleString("en-US")
-      : null;
+  // New sequential calculation logic
+  let industryLeakHoursPerWeek: number | null = null;
+  let grossWeeklyLeakPerDev: number | null = null;
+  let grossAnnualLeakPerDev: number | null = null;
+  let totalFullTeamLeak: number | null = null;
+  let axiodeAnnualRecovery: number | null = null;
+  let axiodeTargetPerDev: number | null = null;
+
+  if (devs && rate) {
+    industryLeakHoursPerWeek = TOTAL_WEEKLY_HOURS * LEAK_PERCENTAGE;
+    grossWeeklyLeakPerDev = industryLeakHoursPerWeek * parsedRate;
+    grossAnnualLeakPerDev = grossWeeklyLeakPerDev * WEEKS_PER_YEAR;
+    totalFullTeamLeak = grossAnnualLeakPerDev * parsedDevs;
+    axiodeAnnualRecovery = totalFullTeamLeak * AXIODE_RECOVERY_MULTIPLIER;
+    axiodeTargetPerDev = axiodeAnnualRecovery / parsedDevs;
+  }
 
   const totalAnnualFormatted =
-    devs && rate
-      ? Math.round(parsedDevs * parsedRate * 2000 * 0.33).toLocaleString("en-US")
+    axiodeAnnualRecovery !== null
+      ? axiodeAnnualRecovery.toLocaleString("en-US", {
+          maximumFractionDigits: 0,
+        })
       : null;
 
   return (
@@ -33,8 +48,6 @@ export function Hero() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,black_100%)]" />
 
       <div className="relative z-10 mx-auto w-full max-w-5xl text-center">
-
-
         <h1 className="animate-fade-in-up-delay-1 text-center text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-6xl sm:leading-[1.05] lg:text-7xl">
           Your developers are working
           <br />
@@ -97,61 +110,71 @@ export function Hero() {
                   Enter team size and billing rate to see the breakdown
                 </p>
                 <p className="mt-1 text-[10px] text-white/20">
-                  Based on 33% industry-average untracked rate · AffinityLive / Accelo research
+                  Based on 33% industry-average untracked rate · AffinityLive /
+                  Accelo research
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Step 1 */}
+                {/* Row 1: Total Industry Leak */}
                 <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                   <div>
                     <p className="text-xs font-semibold text-white/80">
-                      Weekly leak per developer
+                      Total Industry Leak (33%)
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      13.2 billable hours go untracked every week
+                      {industryLeakHoursPerWeek?.toFixed(1)} hours/wk lost to
+                      meetings, admin, and untracked work.
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-white/90">
-                      ${weeklyPerDevFormatted}
-                      <span className="text-[10px] font-normal text-white/40">/wk</span>
+                      ${grossWeeklyLeakPerDev?.toLocaleString()}
+                      <span className="text-[10px] font-normal text-white/40">
+                        /wk
+                      </span>
                     </p>
                   </div>
                 </div>
 
-                {/* Step 2 */}
+                {/* Row 2: Axiode Target */}
                 <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                   <div>
                     <p className="text-xs font-semibold text-white/80">
-                      Annual leak per developer
+                      Axiode Target (Micro-sessions)
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      660 billable hours go untracked every year
+                      We ignore the meetings and isolate the ~2.2 hours/wk of
+                      forgotten coding bursts.
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-white/90">
-                      ${annualPerDevFormatted}
-                      <span className="text-[10px] font-normal text-white/40">/yr</span>
+                      ${axiodeTargetPerDev?.toLocaleString()}
+                      <span className="text-[10px] font-normal text-white/40">
+                        /yr
+                      </span>
                     </p>
                   </div>
                 </div>
 
-                {/* Step 3 */}
+                {/* Row 3: Full Team Automated Recovery */}
                 <div className="flex items-center justify-between bg-white/[0.02] -mx-4 -mb-4 rounded-b-xl border-t border-white/[0.08] p-4">
                   <div>
                     <p className="text-xs font-bold text-white">
-                      Full team annual leak
+                      Full Team Automated Recovery
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      For your team of {devs} developers
+                      Pure profit recovered automatically for your {parsedDevs}{" "}
+                      developers.
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-2xl font-black text-rose-400">
                       ${totalAnnualFormatted}
-                      <span className="text-xs font-normal text-white/40">/yr</span>
+                      <span className="text-xs font-normal text-white/40">
+                        /yr
+                      </span>
                     </p>
                   </div>
                 </div>
