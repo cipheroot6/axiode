@@ -138,7 +138,7 @@ export default async function WorkspacePage() {
           <CardContent>
             <InviteCopyButton
               workspaceId={workspace.id}
-              inviteUrl={`${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/join/${workspace.slug}?t=${workspace.inviteToken}`}
+              inviteUrl={`${(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").endsWith("/") ? (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").slice(0, -1) : (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000")}/join/${workspace.slug}?t=${workspace.inviteToken}`}
             />
           </CardContent>
         </Card>

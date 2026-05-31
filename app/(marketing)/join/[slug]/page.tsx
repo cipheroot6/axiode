@@ -37,6 +37,8 @@ export default function JoinPage() {
         setErrorMsg(res.error || "This invite link is invalid or has expired.")
       } else if (res.data) {
         setWorkspace(res.data)
+      } else {
+        setErrorMsg("This invite link is invalid or has expired.")
       }
     })
   }, [slug, token])

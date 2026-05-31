@@ -14,7 +14,8 @@ import { acceptInvite } from "./invites"
 
 import crypto from "crypto"
 
-function timingSafeCompare(a: string, b: string): boolean {
+function timingSafeCompare(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
   const bufA = Buffer.from(a, "utf-8")
   const bufB = Buffer.from(b, "utf-8")
   if (bufA.length !== bufB.length) {

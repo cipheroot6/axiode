@@ -1,6 +1,7 @@
 export const APP_NAME = "Axiode";
 export const APP_DESCRIPTION = "Developer productivity tracker";
-export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const rawUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+export const APP_URL = rawUrl.endsWith("/") ? rawUrl.slice(0, -1) : rawUrl;
 
 export const GITHUB_SYNC_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 
