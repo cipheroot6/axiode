@@ -1,13 +1,19 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { workspaceMembers } from "@/lib/db/schema"
+import { workspaceMembers, workspaces } from "@/lib/db/schema"
 import { eq, and, inArray } from "drizzle-orm"
 import { getBillingInsights } from "@/lib/db/queries/owner"
 import { formatDuration } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BillingInsightsDashboard } from "@/components/owner/BillingInsightsDashboard"
 import { headers } from "next/headers"
+
+const DEMO_WORKSPACE_SLUGS = new Set([
+  "foxlight-studio",
+  "wavelength-labs",
+  "crestline-digital",
+])
 
 export default async function InsightsPage() {
   const session = await getSession()
@@ -22,7 +28,14 @@ export default async function InsightsPage() {
   if (!membership) redirect("/dashboard")
 
   const headersList = await headers()
-  const timezone = headersList.get("x-vercel-ip-timezone") || "America/New_York"
+  const [workspace] = await db
+    .select({ slug: workspaces.slug })
+    .from(workspaces)
+    .where(eq(workspaces.id, membership.workspaceId))
+    .limit(1)
+  const isDemo = workspace && DEMO_WORKSPACE_SLUGS.has(workspace.slug)
+  // Force America/New_York for demo workspaces — seed data is designed for US East Coast hours
+  const timezone = isDemo ? "America/New_York" : headersList.get("x-vercel-ip-timezone") || "America/New_York"
   const insights = await getBillingInsights(membership.workspaceId, timezone)
 
   const totalHighRiskSeconds = insights.totalHighRiskSeconds
