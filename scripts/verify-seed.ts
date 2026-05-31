@@ -76,9 +76,9 @@ async function main() {
         eq(schema.codingSessions.workspaceId, workspace.id),
         gte(schema.codingSessions.startedAt, since),
         sql`(
-          EXTRACT(DOW FROM ${schema.codingSessions.startedAt} AT TIME ZONE ${DEMO_TZ}) IN (0, 6)
-          OR EXTRACT(HOUR FROM ${schema.codingSessions.startedAt} AT TIME ZONE ${DEMO_TZ}) < 9
-          OR EXTRACT(HOUR FROM ${schema.codingSessions.startedAt} AT TIME ZONE ${DEMO_TZ}) >= 17
+          EXTRACT(DOW FROM ${schema.codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${DEMO_TZ}) IN (0, 6)
+          OR EXTRACT(HOUR FROM ${schema.codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${DEMO_TZ}) < 9
+          OR EXTRACT(HOUR FROM ${schema.codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${DEMO_TZ}) >= 17
         )`
       ))
 

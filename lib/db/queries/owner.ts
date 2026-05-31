@@ -389,9 +389,9 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, since),
           sql`(
-            EXTRACT(DOW FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) IN (0, 6)
-            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) < 9
-            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE ${safeTimezone}) >= 17
+            EXTRACT(DOW FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
+            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
+            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
           )`
         )
       ),

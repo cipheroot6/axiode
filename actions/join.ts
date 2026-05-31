@@ -91,10 +91,6 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
 })
 
 export const getWorkspaceBySlug = safeAction(async (slug: string, token: string) => {
-  const session = await getSession()
-  if (!session?.user?.id) {
-    throw new AuthError("You must be logged in to view workspace details.")
-  }
 
   const [workspace] = await db
     .select({
