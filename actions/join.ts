@@ -44,17 +44,16 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
 
   // 1. Workspace shareable link (workspace.inviteToken)
   if (timingSafeCompare(workspace.inviteToken, token)) {
-    await db.transaction(async (tx) => {
-      // Exclusively lock the workspace row for capacity check safety
-      const [lockedWorkspace] = await tx
+      // Note: Neon HTTP driver does not support interactive transactions
+      // We will perform queries sequentially
+      const [lockedWorkspace] = await db
         .select()
         .from(workspaces)
         .where(eq(workspaces.id, workspace.id))
-        .for("update")
 
       if (!lockedWorkspace) throw new NotFoundError("Workspace not found")
 
-      const existing = await tx.query.workspaceMembers.findFirst({
+      const existing = await db.query.workspaceMembers.findFirst({
         where: and(
           eq(workspaceMembers.workspaceId, workspace.id),
           eq(workspaceMembers.userId, session.user.id)
@@ -62,7 +61,7 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
       })
 
       if (!existing) {
-        const [{ value: memberCount }] = await tx
+        const [{ value: memberCount }] = await db
           .select({ value: count() })
           .from(workspaceMembers)
           .where(eq(workspaceMembers.workspaceId, workspace.id))
@@ -72,13 +71,12 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
           throw new ValidationError(`Workspace is at maximum capacity (${maxDevs} members).`)
         }
 
-        await tx.insert(workspaceMembers).values({
+        await db.insert(workspaceMembers).values({
           workspaceId: workspace.id,
           userId: session.user.id,
           role: "developer",
         })
       }
-    })
 
     await invalidateWorkspaceMemberCache(workspace.id, session.user.id)
     revalidatePath("/dashboard")
