@@ -12,34 +12,28 @@ export function Hero() {
   const parsedRate = parseFloat(rate) || 0;
 
   // Constants
-  const TOTAL_WEEKLY_HOURS = 40;
-  const LEAK_PERCENTAGE = 0.33;
-  const WEEKS_PER_YEAR = 50;
-  const AXIODE_RECOVERY_MULTIPLIER = 0.166;
+  const DAILY_MINUTES_LOST = 26;
+  const WORKING_DAYS_PER_MONTH = 21;
 
   // New sequential calculation logic
-  let industryLeakHoursPerWeek: number | null = null;
-  let grossWeeklyLeakPerDev: number | null = null;
-  let grossAnnualLeakPerDev: number | null = null;
-  let totalFullTeamLeak: number | null = null;
-  let axiodeAnnualRecovery: number | null = null;
-  let axiodeTargetPerDev: number | null = null;
+  let dailyLeakPerDev: number | null = null;
+  let monthlyLeakPerDev: number | null = null;
+  let monthlyTeamLeak: number | null = null;
 
   if (devs && rate) {
-    industryLeakHoursPerWeek = TOTAL_WEEKLY_HOURS * LEAK_PERCENTAGE;
-    grossWeeklyLeakPerDev = industryLeakHoursPerWeek * parsedRate;
-    grossAnnualLeakPerDev = grossWeeklyLeakPerDev * WEEKS_PER_YEAR;
-    totalFullTeamLeak = grossAnnualLeakPerDev * parsedDevs;
-    axiodeAnnualRecovery = totalFullTeamLeak * AXIODE_RECOVERY_MULTIPLIER;
-    axiodeTargetPerDev = axiodeAnnualRecovery / parsedDevs;
+    dailyLeakPerDev = (DAILY_MINUTES_LOST / 60) * parsedRate;
+    monthlyLeakPerDev = dailyLeakPerDev * WORKING_DAYS_PER_MONTH;
+    monthlyTeamLeak = monthlyLeakPerDev * parsedDevs;
   }
 
-  const totalAnnualFormatted =
-    axiodeAnnualRecovery !== null
-      ? axiodeAnnualRecovery.toLocaleString("en-US", {
-          maximumFractionDigits: 0,
-        })
+  const formatCurrency = (val: number | null) => 
+    val !== null 
+      ? val.toLocaleString("en-US", { maximumFractionDigits: 0 }) 
       : null;
+
+  const formattedDaily = formatCurrency(dailyLeakPerDev);
+  const formattedMonthlyDev = formatCurrency(monthlyLeakPerDev);
+  const formattedMonthlyTeam = formatCurrency(monthlyTeamLeak);
 
   return (
     <section className="relative flex min-h-[100dvh] items-start justify-center overflow-hidden px-6 pt-32 sm:pt-40 pb-16">
@@ -65,7 +59,7 @@ export function Hero() {
         {/* Calculator */}
         <div className="animate-fade-in-up-delay-3 mx-auto mt-12 w-full max-w-xl rounded-xl border border-white/[0.08] bg-white/[0.02] p-6 text-left backdrop-blur-sm">
           <p className="mb-4 text-center text-sm font-medium text-white/60">
-            Calculate your agency&apos;s annual revenue leak
+            Calculate your agency&apos;s revenue leak
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -99,81 +93,77 @@ export function Hero() {
 
           <div
             className={`mt-4 rounded-xl border p-4 transition-all duration-300 ${
-              totalAnnualFormatted
+              formattedMonthlyTeam
                 ? "border-white/[0.12] bg-white/[0.03]"
                 : "border-white/[0.04] bg-white/[0.01]"
             }`}
           >
-            {!totalAnnualFormatted ? (
+            {!formattedMonthlyTeam ? (
               <div className="flex flex-col items-center justify-center py-6 text-center">
                 <p className="text-sm text-white/40">
                   Enter team size and billing rate to see the breakdown
                 </p>
                 <p className="mt-1 text-[10px] text-white/20">
-                  Based on 33% industry-average untracked rate · AffinityLive /
-                  Accelo research
+                  Based on 26 minutes of untracked billable time per developer, per day
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Row 1: Total Industry Leak */}
+                {/* Row 1: Daily leak per dev */}
                 <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                   <div>
                     <p className="text-xs font-semibold text-white/80">
-                      Total Industry Leak (33%)
+                      Daily leak per dev
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      {industryLeakHoursPerWeek?.toFixed(1)} hours/wk lost to
-                      meetings, admin, and untracked work.
+                      Each dev forgets 26 min on avg daily.
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-white/90">
-                      ${grossWeeklyLeakPerDev?.toLocaleString()}
+                      ${formattedDaily}
                       <span className="text-[10px] font-normal text-white/40">
-                        /wk
+                        /day
                       </span>
                     </p>
                   </div>
                 </div>
 
-                {/* Row 2: Axiode Target */}
+                {/* Row 2: Monthly leak per dev */}
                 <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                   <div>
                     <p className="text-xs font-semibold text-white/80">
-                      Axiode Target (Micro-sessions)
+                      Monthly leak per dev
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      We ignore the meetings and isolate the ~2.2 hours/wk of
-                      forgotten coding bursts.
+                      Cost of one dev forgetting monthly (21 days).
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-white/90">
-                      ${axiodeTargetPerDev?.toLocaleString()}
+                      ${formattedMonthlyDev}
                       <span className="text-[10px] font-normal text-white/40">
-                        /yr
+                        /mo
                       </span>
                     </p>
                   </div>
                 </div>
 
-                {/* Row 3: Full Team Automated Recovery */}
+                {/* Row 3: Full Team Monthly Leak */}
                 <div className="flex items-center justify-between bg-white/[0.02] -mx-4 -mb-4 rounded-b-xl border-t border-white/[0.08] p-4">
                   <div>
                     <p className="text-xs font-bold text-white">
-                      Full Team Automated Recovery
+                      Full Team Monthly Leak
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      Pure profit recovered automatically for your {parsedDevs}{" "}
-                      developers.
+                      Total unbilled time lost for {parsedDevs} developers.
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-black text-emerald-400">
-                      ${totalAnnualFormatted}
+                    <p className="text-2xl font-black text-rose-400">
+                      ${formattedMonthlyTeam}
                       <span className="text-xs font-normal text-white/40">
-                        /yr
+                        /mo
                       </span>
                     </p>
                   </div>
