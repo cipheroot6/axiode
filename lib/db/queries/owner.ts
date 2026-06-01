@@ -189,7 +189,8 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
       .where(
         and(
           eq(codingSessions.userId, userId),
-          eq(codingSessions.workspaceId, workspaceId)
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.durationSeconds, 60)
         )
       )
       .orderBy(desc(codingSessions.startedAt))
@@ -320,13 +321,18 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
     })
     .from(codingSessions)
     .innerJoin(users, eq(users.id, codingSessions.userId))
-    .where(eq(codingSessions.workspaceId, workspaceId))
+    .where(
+      and(
+        eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.durationSeconds, 60)
+      )
+    )
     .orderBy(desc(codingSessions.endedAt))
     .limit(limit)
 
-  // Flag sessions that ended within the last 3 minutes as "live"
+  // Flag sessions that ended within the last 15 minutes as "live"
   // These are IDE heartbeat sessions still being extended
-  const liveThreshold = subMinutes(new Date(), 3)
+  const liveThreshold = subMinutes(new Date(), 15)
 
   return rows.map((r) => ({
     ...r,

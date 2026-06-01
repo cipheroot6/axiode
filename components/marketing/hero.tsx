@@ -46,14 +46,14 @@ export function Hero() {
           Your developers are working
           <br />
           <span className="bg-gradient-to-r from-white via-white/80 to-white/40 bg-clip-text text-transparent">
-            hours you&apos;re not getting paid for.
+            hours you&apos;re not getting paid for
           </span>
         </h1>
 
         <p className="animate-fade-in-up-delay-2 mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/40">
           Axiode captures every billable minute silently inside your
           developers&apos; IDE — no timesheets, no manual entry, no pushback.
-          The missing 33% gets captured before anyone has to remember it.
+          The missing time gets captured before anyone has to remember it.
         </p>
 
         {/* Calculator */}
@@ -153,14 +153,14 @@ export function Hero() {
                 <div className="flex items-center justify-between bg-white/[0.02] -mx-4 -mb-4 rounded-b-xl border-t border-white/[0.08] p-4">
                   <div>
                     <p className="text-xs font-bold text-white">
-                      Full Team Monthly Leak
+                      Axiode can save
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
-                      Total unbilled time lost for {parsedDevs} developers.
+                      Total unbilled time saved for {parsedDevs} developers.
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-black text-rose-400">
+                    <p className="text-2xl font-black text-emerald-400">
                       ${formattedMonthlyTeam}
                       <span className="text-xs font-normal text-white/40">
                         /mo

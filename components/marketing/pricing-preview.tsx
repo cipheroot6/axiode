@@ -10,7 +10,6 @@ const plans = [
     popular: false,
     features: [
       "IDE-native time capture",
-      "Auto project mapping",
       "Real-time dashboard",
       "Invoice-ready exports",
       "30-day activity history",
@@ -24,8 +23,6 @@ const plans = [
     popular: true,
     features: [
       "Everything in Basic",
-      "Team-wide analytics",
-      "Client-level reporting",
       "Priority support",
       "90-day activity history",
     ],
@@ -39,9 +36,6 @@ const plans = [
     features: [
       "Everything in Growth",
       "365-day activity history",
-      "Advanced audit trail",
-      "Custom export formats",
-      "Dedicated onboarding",
     ],
   },
   {
@@ -52,8 +46,6 @@ const plans = [
     popular: false,
     features: [
       "Everything in Scale",
-      "Unlimited developers",
-      "Unlimited history",
       "SSO / SAML",
       "SLA + priority support",
     ],

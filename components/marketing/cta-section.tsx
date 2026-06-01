@@ -14,7 +14,7 @@ export function CTASection() {
           on the table.
         </h2>
         <p className="mx-auto mt-5 max-w-lg text-base text-white/40">
-          Axiode captures the 33% of billable time your team is currently
+          Axiode captures lost billable time your team is currently
           losing — silently, automatically, without a single timesheet.
         </p>
 

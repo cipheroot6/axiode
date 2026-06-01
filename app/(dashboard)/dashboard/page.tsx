@@ -2,7 +2,7 @@ import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { workspaceMembers, codingSessions } from "@/lib/db/schema"
-import { eq, desc, sql } from "drizzle-orm"
+import { eq, desc, sql, and, gte } from "drizzle-orm"
 import {
   getActivityHeatmap,
   getCodingStreak,
@@ -41,7 +41,10 @@ export default async function DashboardPage() {
       getCodingStreak(userId),
       getActivityHeatmap(userId, 365),
       db.query.codingSessions.findMany({
-        where: eq(codingSessions.userId, userId),
+        where: and(
+          eq(codingSessions.userId, userId),
+          gte(codingSessions.durationSeconds, 60)
+        ),
         orderBy: [desc(codingSessions.startedAt)],
         limit: 10,
       }),

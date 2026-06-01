@@ -7,12 +7,17 @@ import * as schema from "./schema"
 const originalFetch = globalThis.fetch.bind(globalThis)
 neonConfig.fetchFunction = async (...args: Parameters<typeof fetch>): Promise<Response> => {
   let lastError: unknown
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      return await originalFetch(...args)
+      const response = await originalFetch(...args)
+      if (!response.ok && response.status >= 500) {
+        const errorText = await response.text()
+        throw new Error(`HTTP ${response.status}: ${errorText}`)
+      }
+      return response
     } catch (err) {
       lastError = err
-      if (attempt < 2) {
+      if (attempt < 3) {
         await new Promise((r) => setTimeout(r, 500 * 2 ** attempt))
       }
     }
