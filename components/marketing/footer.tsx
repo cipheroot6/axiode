@@ -4,8 +4,9 @@ import logoIcon from "@/app/icon.png";
 
 const links = {
   Product: [
-    { label: "How it works", href: "#how-it-works" },
-    { label: "Features", href: "#features" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Features", href: "/#features" },
+    { label: "Demo", href: "/demo" },
     { label: "Pricing", href: "/pricing" },
     { label: "Dashboard", href: "/login" },
   ],

@@ -41,11 +41,12 @@ export function Navbar() {
 
         <nav className="hidden items-center gap-8 md:flex">
           {[
-            { label: "Problem", href: "#problem" },
-            { label: "How it works", href: "#how-it-works" },
-            { label: "Features", href: "#features" },
-            { label: "Pricing", href: "#pricing" },
-            { label: "FAQ", href: "#faq" },
+            { label: "Problem", href: "/#problem" },
+            { label: "How it works", href: "/#how-it-works" },
+            { label: "Features", href: "/#features" },
+            { label: "Demo", href: "/demo" },
+            { label: "Pricing", href: "/pricing" },
+            { label: "FAQ", href: "/#faq" },
           ].map((link) => (
             <Link
               key={link.href}

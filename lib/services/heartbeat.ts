@@ -5,6 +5,29 @@ import { z } from "zod"
 import { ValidationError, NotFoundError } from "@/lib/errors"
 import { redis } from "@/lib/upstash/redis"
 
+const FLUSH_DELAY_SECONDS = 1200 // 20 minutes — matches session gap + buffer
+
+async function scheduleSessionFlush(userId: string, sessionId: string) {
+  try {
+    const token = process.env.QSTASH_TOKEN
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://axiode.vercel.app"
+    if (!token) return
+
+    await fetch("https://qstash.upstash.io/v2/publish/" + encodeURIComponent(`${appUrl}/api/worker/flush-session`), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "Upstash-Delay": `${FLUSH_DELAY_SECONDS}s`,
+      },
+      body: JSON.stringify({ userId, sessionId, scheduledAt: Date.now() }),
+    })
+  } catch (err) {
+    // Non-fatal — session will still be flushed on next heartbeat if user resumes
+    console.error("Failed to schedule session flush:", err)
+  }
+}
+
 // Accept both axiode native and WakaTime-for-IDE heartbeat format.
 // WakaTime sends via wakatime-cli with camelCase field names.
 export const heartbeatSchema = z.object({
@@ -40,7 +63,7 @@ export const heartbeatSchema = z.object({
   project_root_count: z.number().optional(),
 })
 
-export const SESSION_GAP_SECONDS = 120
+export const SESSION_GAP_SECONDS = 900 // 15 minutes, matching WakaTime standard
 
 export type NormalizedHeartbeat = {
   time: number
@@ -166,7 +189,7 @@ async function getCachedSession(userId: string): Promise<IdeSessionCache | null>
 async function setCachedSession(userId: string, session: IdeSessionCache): Promise<void> {
   const key = `axiode:user:${userId}:active-ide-session`
   try {
-    await redis.set(key, session, { ex: 300 })
+    await redis.set(key, session, { ex: 1200 }) // 20 minutes — safely outlasts session gap
   } catch (err) {
     console.error("Failed to write session cache:", err)
   }
@@ -228,6 +251,10 @@ export async function processHeartbeat(
         .where(eq(codingSessions.id, cachedSession.id))
 
       cachedSession.lastDbWriteAt = nowMs
+
+      // Schedule a delayed flush — captures final duration if user stops coding
+      // The worker checks if user resumed (has newer heartbeats) before flushing
+      scheduleSessionFlush(userId, cachedSession.id)
 
       // Invalidate statusbar cache so next fetch shows updated duration
       const startOfDay = new Date(occurredAt)
@@ -310,6 +337,9 @@ export async function processHeartbeat(
         project: inferredProject ?? null,
         lastDbWriteAt: occurredAt.getTime(),
       }
+
+      // Schedule initial flush in case user only codes briefly
+      scheduleSessionFlush(userId, newSession.id)
     } catch (err: any) {
       // Foreign key violation — userId doesn't exist in users table.
       // This means the API key cache has a stale userId. Invalidate it.

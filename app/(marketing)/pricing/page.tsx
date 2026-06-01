@@ -1,11 +1,13 @@
 import Link from "next/link"
+import Image from "next/image"
+import logoIcon from "@/app/icon.png"
 
 type PlanId = "basic" | "growth" | "scale" | "enterprise"
 
 interface Plan {
   id: PlanId
   name: string
-  price: number
+  price: number | string
   devs: string
   history: string
   popular?: boolean
@@ -16,30 +18,30 @@ const plans: Plan[] = [
   {
     id: "basic",
     name: "Basic",
-    price: 49,
-    devs: "Up to 5 developers",
-    history: "90-day history",
+    price: 149,
+    devs: "Up to 10 active devs",
+    history: "30-day history",
   },
   {
     id: "growth",
     name: "Growth",
-    price: 149,
-    devs: "Up to 25 developers",
+    price: 299,
+    devs: "Up to 25 active devs",
     history: "90-day history",
     popular: true,
   },
   {
     id: "scale",
     name: "Scale",
-    price: 299,
-    devs: "Up to 50 developers",
+    price: 499,
+    devs: "Up to 50 active devs",
     history: "365-day history",
   },
   {
     id: "enterprise",
     name: "Enterprise",
-    price: 499,
-    devs: "Unlimited developers",
+    price: "Custom",
+    devs: ">50 devs",
     history: "Unlimited history",
     sso: true,
   },
@@ -49,9 +51,8 @@ const features = [
   { name: "Session tracking", basic: true, growth: true, scale: true, enterprise: true },
   { name: "GitHub integration", basic: true, growth: true, scale: true, enterprise: true },
   { name: "Team analytics", basic: true, growth: true, scale: true, enterprise: true },
-  { name: "API access", basic: true, growth: true, scale: true, enterprise: true },
-  { name: "Historical data", basic: "90 days", growth: "90 days", scale: "365 days", enterprise: "Unlimited" },
-  { name: "Developer seats", basic: "5", growth: "25", scale: "50", enterprise: "Unlimited" },
+  { name: "Historical data", basic: "30 days", growth: "90 days", scale: "365 days", enterprise: "Unlimited" },
+  { name: "Developer seats", basic: "10", growth: "25", scale: "50", enterprise: "Unlimited" },
   { name: "SSO / SAML", basic: false, growth: false, scale: false, enterprise: true },
   { name: "Priority support", basic: false, growth: true, scale: true, enterprise: true },
 ]
@@ -62,7 +63,15 @@ export default function PricingPage() {
       {/* Nav */}
       <header className="fixed top-0 z-50 w-full border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="text-lg font-bold tracking-tight text-white">
+          <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-white">
+            <Image
+              src={logoIcon}
+              alt="Axiode logo"
+              width={28}
+              height={28}
+              className="rounded-md object-contain"
+              priority
+            />
             Axiode
           </Link>
           <nav className="flex items-center gap-6">
@@ -116,8 +125,14 @@ export default function PricingPage() {
               <div className="mb-6">
                 <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white">${plan.price}</span>
-                  <span className="text-sm text-muted-foreground">/mo</span>
+                  {typeof plan.price === "number" ? (
+                    <>
+                      <span className="text-4xl font-extrabold text-white">${plan.price}</span>
+                      <span className="text-sm text-muted-foreground">/mo</span>
+                    </>
+                  ) : (
+                    <span className="text-4xl font-extrabold text-white">{plan.price}</span>
+                  )}
                 </div>
               </div>
               <ul className="mb-8 flex-1 space-y-3">
@@ -151,7 +166,7 @@ export default function PricingPage() {
                     : "border border-white/[0.08] text-white hover:bg-white/[0.06]"
                 }`}
               >
-                Get started
+                {plan.id === "enterprise" ? "Contact sales" : "Get started"}
               </Link>
             </div>
           ))}

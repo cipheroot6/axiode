@@ -4,22 +4,22 @@ import { ArrowRight, Check } from "lucide-react";
 const plans = [
   {
     name: "Basic",
-    price: 49,
-    devs: "Up to 5 developers",
-    history: "90-day history",
+    price: 149,
+    devs: "Up to 10 active devs",
+    history: "30-day history",
     popular: false,
     features: [
       "IDE-native time capture",
       "Auto project mapping",
       "Real-time dashboard",
       "Invoice-ready exports",
-      "90-day activity history",
+      "30-day activity history",
     ],
   },
   {
     name: "Growth",
-    price: 149,
-    devs: "Up to 25 developers",
+    price: 299,
+    devs: "Up to 25 active devs",
     history: "90-day history",
     popular: true,
     features: [
@@ -32,8 +32,8 @@ const plans = [
   },
   {
     name: "Scale",
-    price: 299,
-    devs: "Up to 50 developers",
+    price: 499,
+    devs: "Up to 50 active devs",
     history: "365-day history",
     popular: false,
     features: [
@@ -46,8 +46,8 @@ const plans = [
   },
   {
     name: "Enterprise",
-    price: 499,
-    devs: "Unlimited developers",
+    price: "Custom",
+    devs: ">50 devs",
     history: "Unlimited history",
     popular: false,
     features: [
@@ -102,10 +102,18 @@ export function PricingPreview() {
                   {plan.name}
                 </h3>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-white">
-                    ${plan.price}
-                  </span>
-                  <span className="text-sm text-white/30">/mo</span>
+                  {typeof plan.price === "number" ? (
+                    <>
+                      <span className="text-3xl font-extrabold text-white">
+                        ${plan.price}
+                      </span>
+                      <span className="text-sm text-white/30">/mo</span>
+                    </>
+                  ) : (
+                    <span className="text-3xl font-extrabold text-white">
+                      {plan.price}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-xs text-white/30">{plan.devs}</p>
               </div>
@@ -128,7 +136,7 @@ export function PricingPreview() {
                     : "border border-white/[0.08] text-white/70 hover:border-white/[0.16] hover:text-white"
                 }`}
               >
-                Start free trial
+                {plan.name === "Enterprise" ? "Contact sales" : "Start free trial"}
               </Link>
             </div>
           ))}

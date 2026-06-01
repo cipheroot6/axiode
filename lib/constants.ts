@@ -8,21 +8,21 @@ export const GITHUB_SYNC_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 export const PLANS = {
   basic: {
     name: "Basic",
-    price: 49,
-    maxDevs: 5,
-    historyDays: 90,
+    price: 149,
+    maxDevs: 10,
+    historyDays: 30,
     variantId: process.env.LEMONSQUEEZY_BASIC_VARIANT_ID,
   },
   growth: {
     name: "Growth",
-    price: 149,
+    price: 299,
     maxDevs: 25,
     historyDays: 90,
     variantId: process.env.LEMONSQUEEZY_GROWTH_VARIANT_ID,
   },
   scale: {
     name: "Scale",
-    price: 299,
+    price: 499,
     maxDevs: 50,
     historyDays: 365,
     variantId: process.env.LEMONSQUEEZY_SCALE_VARIANT_ID,

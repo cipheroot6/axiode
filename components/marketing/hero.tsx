@@ -170,7 +170,7 @@ export function Hero() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-black text-rose-400">
+                    <p className="text-2xl font-black text-emerald-400">
                       ${totalAnnualFormatted}
                       <span className="text-xs font-normal text-white/40">
                         /yr
