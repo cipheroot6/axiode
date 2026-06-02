@@ -10,7 +10,7 @@ type FeedRowData = {
   project: string
   language: string
   durationSeconds: number
-  source: "manual" | "github" | "ide"
+  source: "manual" | "ide"
   startedAt: Date
   endedAt: Date
   isLive: boolean
@@ -70,9 +70,7 @@ export function FeedRow({ row }: { row: FeedRowData }) {
             className={`capitalize ${
               row.source === "ide"
                 ? "text-blue-400"
-                : row.source === "github"
-                  ? "text-purple-400"
-                  : "text-muted-foreground"
+                : "text-muted-foreground"
             }`}
           >
             {row.source}

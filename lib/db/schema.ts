@@ -15,12 +15,7 @@ import { relations, sql } from "drizzle-orm"
 // ── Enums ───────────────────────────────────────────────────────────────────
 export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "enterprise"])
 export const roleEnum = pgEnum("role", ["primary_owner", "co_owner", "developer"])
-export const sourceEnum = pgEnum("source", ["manual", "github", "ide"])
-export const eventTypeEnum = pgEnum("event_type", [
-  "push",
-  "pull_request",
-  "review",
-])
+export const sourceEnum = pgEnum("source", ["manual", "ide"])
 export const subscriptionStatusEnum = pgEnum("subscription_status", [
   "active",
   "trialing",
@@ -192,43 +187,6 @@ export const apiKeys = pgTable("api_keys", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
 
-// ── GitHub ───────────────────────────────────────────────────────────────────
-export const githubConnections = pgTable("github_connections", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" })
-    .unique(),
-  githubUserId: text("github_user_id").notNull(),
-  username: text("username").notNull(),
-  accessToken: text("access_token").notNull(),
-  disconnected: boolean("disconnected").default(false).notNull(),
-  lastSyncedAt: timestamp("last_synced_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-})
-
-export const githubEvents = pgTable(
-  "github_events",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    repo: text("repo").notNull(),
-    eventType: eventTypeEnum("event_type").notNull(),
-    language: text("language"),
-    sha: text("sha"),
-    message: text("message"),
-    occurredAt: timestamp("occurred_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-  },
-  (table) => [
-    // Prevents duplicate events on re-sync — onConflictDoNothing requires this
-    uniqueIndex("github_events_user_sha_idx")
-      .on(table.userId, table.sha)
-      .where(sql`sha IS NOT NULL`),
-  ]
-)
 
 // ── Relations ────────────────────────────────────────────────────────────────
 export const usersRelations = relations(users, ({ many, one }) => ({
@@ -236,8 +194,6 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   sessions: many(sessions),
   workspaceMembers: many(workspaceMembers),
   codingSessions: many(codingSessions),
-  githubConnection: one(githubConnections),
-  githubEvents: many(githubEvents),
   apiKeys: many(apiKeys),
 }))
 
@@ -297,19 +253,4 @@ export const apiKeysRelations = relations(apiKeys, ({ one }) => ({
   user: one(users, { fields: [apiKeys.userId], references: [users.id] }),
 }))
 
-export const githubConnectionsRelations = relations(
-  githubConnections,
-  ({ one }) => ({
-    user: one(users, {
-      fields: [githubConnections.userId],
-      references: [users.id],
-    }),
-  })
-)
 
-export const githubEventsRelations = relations(githubEvents, ({ one }) => ({
-  user: one(users, {
-    fields: [githubEvents.userId],
-    references: [users.id],
-  }),
-}))

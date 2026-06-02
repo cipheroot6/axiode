@@ -12,7 +12,6 @@ import {
   LayoutDashboard,
   BarChart3,
   Clock,
-  GitBranch,
   Settings,
   Menu,
   LogOut,
@@ -44,7 +43,6 @@ const navItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Analytics", href: "/analytics", icon: BarChart3 },
   { label: "Sessions", href: "/sessions", icon: Clock },
-  { label: "GitHub", href: "/github", icon: GitBranch },
   { label: "Settings", href: "/settings", icon: Settings },
 ]
 

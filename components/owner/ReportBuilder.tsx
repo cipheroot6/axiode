@@ -32,7 +32,7 @@ type ReportRow = {
   project: string
   language: string
   durationSeconds: number
-  source: "manual" | "github" | "ide"
+  source: "manual" | "ide"
   notes: string
   startedAt: Date
   endedAt: Date

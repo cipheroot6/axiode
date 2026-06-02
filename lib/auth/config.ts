@@ -1,13 +1,13 @@
 import NextAuth from "next-auth"
 import type { Session } from "next-auth"
 import type { JWT } from "next-auth/jwt"
-import GitHub from "next-auth/providers/github"
+
 import Google from "next-auth/providers/google"
 import Credentials from "next-auth/providers/credentials"
 import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
-import { users, accounts, sessions, verificationTokens, githubConnections, workspaceMembers } from "@/lib/db/schema"
+import { users, accounts, sessions, verificationTokens, workspaceMembers } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { encrypt } from "./token-encryption"
@@ -25,16 +25,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
   providers: [
     BrevoProvider(),
-    GitHub({
-      clientId: process.env.GITHUB_CLIENT_ID || process.env.AUTH_GITHUB_ID,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || process.env.AUTH_GITHUB_SECRET,
-      allowDangerousEmailAccountLinking: true,
-      authorization: {
-        params: {
-           scope: "read:user user:email repo",
-        },
-      },
-    }),
+
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID || process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET,
@@ -208,39 +199,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       }
 
-      if (account?.provider === "github" && account.access_token && user.id) {
-        try {
-          const githubUsername = (profile as { login?: string })?.login || user.name || ""
-          const encryptedToken = await encrypt(account.access_token)
-          await db
-            .insert(githubConnections)
-            .values({
-              userId: user.id,
-              githubUserId: account.providerAccountId,
-              username: githubUsername,
-              accessToken: encryptedToken,
-            })
-            .onConflictDoUpdate({
-              target: githubConnections.userId,
-              set: {
-                username: githubUsername,
-                accessToken: encryptedToken,
-                disconnected: false,
-              },
-            })
-        } catch (e: unknown) {
-          const errMsg = (e as Error).message || ""
-          if (errMsg.includes("foreign key constraint") || errMsg.includes("violates foreign key")) {
-            console.error("Failed to insert github connection during signIn (expected for new users):", errMsg)
-          } else {
-            console.error("Unexpected error inserting github connection:", e)
-            Sentry.captureException(e)
-          }
-        }
-      }
-
       // Cache the OAuth profile picture in the oauthImage database column
-      if (user.id && user.image && (account?.provider === "github" || account?.provider === "google")) {
+      if (user.id && user.image && account?.provider === "google") {
         try {
           await db
             .update(users)
@@ -256,33 +216,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    async linkAccount({ user, account, profile }) {
-      // For brand new users, the signIn callback fails to insert into githubConnections
-      // because the user row doesn't exist yet. The linkAccount event fires AFTER the user
-      // is created in the database, making it the perfect place to establish the initial connection.
-      if (account?.provider === "github" && account.access_token && user.id) {
-        const githubUsername = (profile as { login?: string })?.login || user.name || ""
-        const encryptedToken = await encrypt(account.access_token)
-        await db
-          .insert(githubConnections)
-          .values({
-            userId: user.id,
-            githubUserId: account.providerAccountId,
-            username: githubUsername,
-            accessToken: encryptedToken,
-          })
-          .onConflictDoUpdate({
-            target: githubConnections.userId,
-            set: {
-              username: githubUsername,
-              accessToken: encryptedToken,
-              disconnected: false,
-            },
-          })
-      }
-
-      // Also set the initial profile picture for new signups
-      if (user.id && user.image && (account?.provider === "github" || account?.provider === "google")) {
+    async linkAccount({ user, account }) {
+      // Set the initial profile picture for new signups
+      if (user.id && user.image && account?.provider === "google") {
         await db
           .update(users)
           .set({ oauthImage: user.image })

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs"
 import { db } from "@/lib/db"
-import { githubConnections, workspaces, codingSessions } from "@/lib/db/schema"
+import { workspaces, codingSessions } from "@/lib/db/schema"
 import { qstash } from "@/lib/upstash/qstash"
 import { eq, and, lt, inArray, gt } from "drizzle-orm"
 import { subDays } from "date-fns"
@@ -12,22 +12,7 @@ async function handler() {
   const isMonday = today.getDay() === 1
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL!
 
-  // Get all users with active GitHub connections
-  const connections = await db.query.githubConnections.findMany({
-    where: eq(githubConnections.disconnected, false),
-  })
 
-  // Stagger GitHub syncs — one message per user, 2 seconds apart
-  // 100 users = spread across ~3.5 minutes. No thundering herd.
-  const syncPromises = connections.map((conn, index) =>
-    qstash.publishJSON({
-      url: `${baseUrl}/api/worker/github-sync`,
-      body: { userId: conn.userId },
-      delay: index * 2,
-    })
-  )
-
-  await Promise.allSettled(syncPromises)
 
   // Fan out weekly report emails on Mondays
   let emailsSent = 0
@@ -119,7 +104,6 @@ async function handler() {
 
   return NextResponse.json({
     ok: true,
-    githubSyncsQueued: connections.length,
     emailsQueued: isMonday ? `yes (${emailsSent} sent)` : "no",
     retentionRan: true,
   })

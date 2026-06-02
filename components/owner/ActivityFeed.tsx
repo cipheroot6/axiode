@@ -11,7 +11,7 @@ type FeedRowData = {
   project: string
   language: string
   durationSeconds: number
-  source: "manual" | "github" | "ide"
+  source: "manual" | "ide"
   startedAt: Date
   endedAt: Date
   isLive: boolean

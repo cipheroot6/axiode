@@ -290,8 +290,6 @@ async function main() {
   await db.delete(schema.codingSessions)
   await db.delete(schema.workspaceInvites)
   await db.delete(schema.workspaceMembers)
-  await db.delete(schema.githubEvents)
-  await db.delete(schema.githubConnections)
   await db.delete(schema.apiKeys)
   await db.delete(schema.accounts)
   await db.delete(schema.sessions)
