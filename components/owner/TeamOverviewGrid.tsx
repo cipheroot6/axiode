@@ -36,7 +36,7 @@ type TeamMember = {
   joinedAt: Date
   totalSeconds: number
   sessionCount: number
-  topLanguage: string | null
+  topProject: string | null
   isActive: boolean
 }
 
@@ -180,7 +180,7 @@ export function TeamOverviewGrid({
             <TableHead>Member</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Role</TableHead>
-            <TableHead>Top Language</TableHead>
+            <TableHead>Top Project</TableHead>
             <TableHead className="text-right">Hours</TableHead>
             <TableHead className="w-12"></TableHead>
           </TableRow>
@@ -224,9 +224,9 @@ export function TeamOverviewGrid({
                   />
                 </TableCell>
                 <TableCell>
-                  {member.topLanguage ? (
+                  {member.topProject ? (
                     <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-xs font-medium">
-                      {member.topLanguage}
+                      {member.topProject}
                     </span>
                   ) : (
                     <span className="text-xs text-muted-foreground">—</span>

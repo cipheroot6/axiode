@@ -25,13 +25,13 @@ export default async function TeamOverviewPage() {
   const totalSeconds = members.reduce((sum, m) => sum + m.totalSeconds, 0)
   const activeDevs = members.filter((m) => m.role === "developer" && m.isActive).length
   const totalDevs = members.filter((m) => m.role === "developer").length
-  const topLanguages = members
-    .filter((m) => m.topLanguage)
+  const topProjects = members
+    .filter((m) => m.topProject)
     .reduce<Record<string, number>>((acc, m) => {
-      acc[m.topLanguage!] = (acc[m.topLanguage!] ?? 0) + 1
+      acc[m.topProject!] = (acc[m.topProject!] ?? 0) + 1
       return acc
     }, {})
-  const topTeamLanguage = Object.entries(topLanguages).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "N/A"
+  const topTeamProject = Object.entries(topProjects).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "N/A"
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
@@ -70,11 +70,11 @@ export default async function TeamOverviewPage() {
         <Card className="col-span-2 md:col-span-1 text-center">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Top Language
+              Top Project
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{topTeamLanguage}</p>
+            <p className="text-3xl font-bold">{topTeamProject}</p>
             <p className="text-xs text-muted-foreground mt-1">Across all active devs</p>
           </CardContent>
         </Card>

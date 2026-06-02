@@ -73,6 +73,32 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
     }
   }
 
+  // 3b. Batch: top project per member (1 query instead of N)
+  const projectRows = await db
+    .select({
+      userId: codingSessions.userId,
+      project: codingSessions.project,
+      total: sql<number>`SUM(${codingSessions.durationSeconds})`,
+    })
+    .from(codingSessions)
+    .where(
+      and(
+        inArray(codingSessions.userId, memberIds),
+        eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
+    .groupBy(codingSessions.userId, codingSessions.project)
+    .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`)
+
+  // Pick top project per user from the sorted results
+  const projectMap = new Map<string, string | null>()
+  for (const row of projectRows) {
+    if (!projectMap.has(row.userId)) {
+      projectMap.set(row.userId, row.project ?? "Untagged")
+    }
+  }
+
   // 4. Batch: active in last 24h (1 query instead of N)
   const activeRows = await db
     .selectDistinct({ userId: codingSessions.userId })
@@ -95,6 +121,7 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
       totalSeconds: Number(stats?.totalSeconds ?? 0),
       sessionCount: Number(stats?.sessionCount ?? 0),
       topLanguage: langMap.get(member.userId) ?? null,
+      topProject: projectMap.get(member.userId) ?? null,
       isActive: activeSet.has(member.userId),
     }
   })
