@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
-import { randomBytes } from "crypto"
+import { randomBytes, randomUUID } from "crypto"
 import { hashKey } from "@/lib/auth/api-keys"
 import { eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
@@ -26,7 +26,7 @@ export const generateApiKey = safeAction(async (name: string) => {
     throw new ValidationError("Name must be 100 characters or less.")
   }
 
-  const rawKey = `axiode_${randomBytes(32).toString("hex")}`
+  const rawKey = `axiode_${randomUUID()}`
   const keyHash = hashKey(rawKey)
 
   await db.insert(apiKeys).values({

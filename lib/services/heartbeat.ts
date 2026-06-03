@@ -136,7 +136,7 @@ export function inferProjectFromPath(filePath?: string): string | undefined {
   return undefined
 }
 
-type IdeSessionCache = {
+export type IdeSessionCache = {
   id: string
   startedAt: number
   endedAt: number
@@ -176,7 +176,7 @@ async function resolveWorkspaceId(userId: string): Promise<string> {
   return workspaceId
 }
 
-async function getCachedSession(userId: string): Promise<IdeSessionCache | null> {
+export async function getCachedSession(userId: string): Promise<IdeSessionCache | null> {
   const key = `axiode:user:${userId}:active-ide-session`
   try {
     return await redis.get<IdeSessionCache>(key)
@@ -186,12 +186,21 @@ async function getCachedSession(userId: string): Promise<IdeSessionCache | null>
   }
 }
 
-async function setCachedSession(userId: string, session: IdeSessionCache): Promise<void> {
+export async function setCachedSession(userId: string, session: IdeSessionCache): Promise<void> {
   const key = `axiode:user:${userId}:active-ide-session`
   try {
-    await redis.set(key, session, { ex: 1200 }) // 20 minutes — safely outlasts session gap
+    await redis.set(key, session, { ex: 3600 }) // 1 hour — safely outlasts the flush schedule delay
   } catch (err) {
     console.error("Failed to write session cache:", err)
+  }
+}
+
+export async function deleteCachedSession(userId: string): Promise<void> {
+  const key = `axiode:user:${userId}:active-ide-session`
+  try {
+    await redis.del(key)
+  } catch (err) {
+    console.error("Failed to delete session cache:", err)
   }
 }
 

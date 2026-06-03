@@ -19,7 +19,6 @@ export const proxy = auth(async (req) => {
   // Heartbeat endpoints use token-based rate limiting only (not IP-based)
   // Arcjet IP limits would block an entire agency sharing one office IP
   const isHeartbeatRoute =
-    pathname.startsWith("/api/heartbeat") ||
     pathname.startsWith("/api/v1/users/current");
 
   const isMarketingRoute =
@@ -336,6 +335,6 @@ export const proxy = auth(async (req) => {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/heartbeat).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/webhooks).*)",
   ],
 };

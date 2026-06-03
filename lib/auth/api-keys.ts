@@ -40,7 +40,10 @@ export function extractApiKeyFromRequest(req: NextRequest): string | null {
 }
 
 export async function validateApiKey(rawKey: string): Promise<ApiKey | null> {
-  const keyHash = hashKey(rawKey)
+  const normalizedKey = rawKey.startsWith("waka_")
+    ? "axiode_" + rawKey.slice(5)
+    : rawKey;
+  const keyHash = hashKey(normalizedKey)
   const cacheKey = `axiode:apikey:${keyHash}`
 
   // 1. Try checking the cache
