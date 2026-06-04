@@ -30,7 +30,12 @@ export function extractApiKeyFromRequest(req: NextRequest): string | null {
       const decoded = Buffer.from(encoded, "base64").toString("utf-8")
       // Basic format: "username:password" or ":api_key" (wakatime-cli sends empty username)
       const colonIdx = decoded.indexOf(":")
-      return decoded.slice(colonIdx + 1).trim() || null
+      if (colonIdx === -1) {
+        return decoded.trim() || null
+      }
+      const username = decoded.slice(0, colonIdx).trim()
+      const password = decoded.slice(colonIdx + 1).trim()
+      return username || password || null
     } catch {
       return null
     }
