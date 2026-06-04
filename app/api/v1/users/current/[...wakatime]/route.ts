@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { extractApiKeyFromRequest, validateApiKey } from "@/lib/auth/api-keys"
-import { normalizeHeartbeat, processHeartbeat } from "@/lib/services/heartbeat"
+import { normalizeHeartbeat, processHeartbeat, getCachedSession } from "@/lib/services/heartbeat"
 import { handleApiError } from "@/lib/safe-action"
 import { AuthError, ValidationError, AppError } from "@/lib/errors"
 import { rateLimitByKey, checkPayloadSize } from "@/lib/rate-limit"
@@ -69,7 +69,7 @@ export async function GET(
     // Cache key includes only userId because it's a short-lived (60s) cache and is explicitly invalidated on heartbeats
     const cacheKey = `axiode:statusbar:today:${user.id}`
     const cached = await redis.get<number>(cacheKey).catch(() => null)
-    const totalSeconds = cached !== null
+    let totalSeconds = cached !== null
       ? cached
       : await (async () => {
           const [result] = await db
@@ -86,6 +86,18 @@ export async function GET(
           await redis.set(cacheKey, val, { ex: 60 }).catch(() => null)
           return val
         })()
+
+    // Add any active session duration that hasn't been written to the DB yet to show real-time updates
+    const activeSession = await getCachedSession(user.id)
+    if (activeSession && activeSession.endedAt > activeSession.lastDbWriteAt) {
+      if (activeSession.endedAt > startOfDay.getTime()) {
+        const unwrittenStart = Math.max(activeSession.lastDbWriteAt, startOfDay.getTime())
+        const unwrittenEnd = Math.min(activeSession.endedAt, startOfTomorrow.getTime())
+        if (unwrittenEnd > unwrittenStart) {
+          totalSeconds += Math.floor((unwrittenEnd - unwrittenStart) / 1000)
+        }
+      }
+    }
 
     const text = formatDuration(totalSeconds)
     const dig = digital(totalSeconds)
