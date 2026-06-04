@@ -12,16 +12,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { Card, CardContent } from "@/components/ui/card"
-import { Copy, Trash2, Plus, X, Loader2 } from "lucide-react"
-import { generateApiKey, revokeApiKey } from "@/actions/api-keys"
+import { Copy, RefreshCw, Loader2, Eye, EyeOff } from "lucide-react"
+import { getOrCreateApiKey, rotateApiKey } from "@/actions/api-keys"
 import { toast } from "sonner"
-
-interface ApiKeyItem {
-  id: string
-  name: string
-  lastUsedAt: Date | null
-  createdAt: Date
-}
 
 function formatDate(date: Date | null): string {
   if (!date) return "Never"
@@ -29,40 +22,33 @@ function formatDate(date: Date | null): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    hour: "numeric",
+    minute: "numeric",
   }).format(date)
 }
 
 export function ApiKeyManager({
-  initialKeys,
+  initialKey,
+  lastUsedAt: initialLastUsedAt,
 }: {
-  initialKeys: ApiKeyItem[]
+  initialKey: string | null
+  lastUsedAt: Date | null
 }) {
-  const [keys, setKeys] = useState<ApiKeyItem[]>(initialKeys)
-  const [newKey, setNewKey] = useState<string | null>(null)
-  const [showNameInput, setShowNameInput] = useState(false)
+  const [apiKey, setApiKey] = useState<string | null>(initialKey)
+  const [lastUsedAt, setLastUsedAt] = useState<Date | null>(initialLastUsedAt)
   const [copyLabel, setCopyLabel] = useState("Copy")
+  const [isRotating, setIsRotating] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
-  const [revokingKeys, setRevokingKeys] = useState<Set<string>>(new Set())
+  const [showConfirmRotate, setShowConfirmRotate] = useState(false)
+  const [isVisible, setIsVisible] = useState(false)
 
-  // Keep state synchronized with server-side revalidated props
-  const [prevInitialKeys, setPrevInitialKeys] = useState<ApiKeyItem[]>(initialKeys)
-  const hasChanged = initialKeys.length !== prevInitialKeys.length ||
-    initialKeys.some((k, i) => k.id !== prevInitialKeys[i]?.id)
-
-  if (hasChanged) {
-    setKeys(initialKeys)
-    setPrevInitialKeys(initialKeys)
-  }
-
-  async function handleGenerate(formData: FormData) {
-    const name = formData.get("name") as string
-    if (!name.trim()) return
+  async function handleGenerate() {
     setIsGenerating(true)
     try {
-      const result = await generateApiKey(name)
+      const result = await getOrCreateApiKey()
       if (result.success && result.data) {
-        setNewKey(result.data.rawKey)
-        setShowNameInput(false)
+        setApiKey(result.data.rawKey)
+        setLastUsedAt(result.data.lastUsedAt)
         toast.success("API key generated successfully.")
       } else if (!result.success) {
         toast.error(result.error)
@@ -74,34 +60,29 @@ export function ApiKeyManager({
     }
   }
 
-  async function handleRevoke(keyId: string) {
-    setRevokingKeys((prev) => {
-      const next = new Set(prev)
-      next.add(keyId)
-      return next
-    })
+  async function handleRotate() {
+    setIsRotating(true)
+    setShowConfirmRotate(false)
     try {
-      const result = await revokeApiKey(keyId)
-      if (result.success) {
-        setKeys((prev) => prev.filter((k) => k.id !== keyId))
-        toast.success("API key revoked.")
-      } else {
+      const result = await rotateApiKey()
+      if (result.success && result.data) {
+        setApiKey(result.data.rawKey)
+        setLastUsedAt(null)
+        setIsVisible(true)
+        toast.success("API key rotated successfully.")
+      } else if (!result.success) {
         toast.error(result.error)
       }
     } catch {
-      toast.error("Failed to revoke key. Please try again.")
+      toast.error("Failed to rotate key. Please try again.")
     } finally {
-      setRevokingKeys((prev) => {
-        const next = new Set(prev)
-        next.delete(keyId)
-        return next
-      })
+      setIsRotating(false)
     }
   }
 
   async function handleCopy() {
-    if (newKey) {
-      await navigator.clipboard.writeText(newKey)
+    if (apiKey) {
+      await navigator.clipboard.writeText(apiKey)
       setCopyLabel("Copied!")
       setTimeout(() => setCopyLabel("Copy"), 2000)
     }
@@ -110,125 +91,98 @@ export function ApiKeyManager({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold">Developer Settings</h2>
-        {!showNameInput && (
-          <Button
-            onClick={() => setShowNameInput(true)}
-            size="sm"
-          >
-            <Plus className="size-4 mr-1" />
-            Generate New Key
-          </Button>
-        )}
+        <div>
+          <h2 className="text-lg font-semibold">API Key</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Your unique key to authenticate with the Axiode IDE extensions.
+          </p>
+        </div>
       </div>
 
-      {showNameInput && (
-        <form
-          action={handleGenerate}
-          className="flex items-center gap-2 mb-4"
-        >
-          <Input
-            name="name"
-            placeholder="e.g. VS Code — MacBook"
-            className="max-w-xs"
-            disabled={isGenerating}
-            required
-          />
-          <Button type="submit" size="sm" disabled={isGenerating}>
-            {isGenerating ? (
-              <>
-                <Loader2 className="size-4 mr-1.5 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              "Generate"
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setShowNameInput(false)}
-            disabled={isGenerating}
-          >
-            <X className="size-4" />
-          </Button>
-        </form>
-      )}
-
-      {keys.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No API keys yet.
-        </p>
+      {!apiKey ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-8">
+            <p className="text-sm text-muted-foreground mb-4">
+              You haven&apos;t generated an API key yet.
+            </p>
+            <Button onClick={handleGenerate} disabled={isGenerating}>
+              {isGenerating ? (
+                <>
+                  <Loader2 className="size-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                "Generate API Key"
+              )}
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="space-y-2">
-          {keys.map((key) => (
-            <Card key={key.id} size="sm">
-              <CardContent className="flex items-center justify-between py-2">
-                <div>
-                  <p className="font-medium text-sm">{key.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Last used: {formatDate(key.lastUsedAt)} &middot; Created:{" "}
-                    {formatDate(key.createdAt)}
-                  </p>
-                </div>
-                <Button
-                  variant="destructive"
-                  size="xs"
-                  disabled={revokingKeys.has(key.id)}
-                  onClick={() => handleRevoke(key.id)}
-                >
-                  {revokingKeys.has(key.id) ? (
-                    <>
-                      <Loader2 className="size-3 mr-1 animate-spin" />
-                      Revoking...
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="size-3 mr-1" />
-                      Revoke
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Input
+                type={isVisible ? "text" : "password"}
+                value={apiKey}
+                readOnly
+                className="pr-10 font-mono text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute right-1 top-1/2 -translate-y-1/2"
+                onClick={() => setIsVisible(!isVisible)}
+              >
+                {isVisible ? (
+                  <EyeOff className="size-4 text-muted-foreground" />
+                ) : (
+                  <Eye className="size-4 text-muted-foreground" />
+                )}
+              </Button>
+            </div>
+            <Button variant="outline" onClick={handleCopy}>
+              <Copy className="size-4 mr-2" />
+              {copyLabel}
+            </Button>
+            <Button variant="outline" onClick={() => setShowConfirmRotate(true)}>
+              <RefreshCw className="size-4 mr-2" />
+              Rotate
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Last used: {formatDate(lastUsedAt)}
+          </p>
         </div>
       )}
 
-      <Dialog
-        open={!!newKey}
-        onOpenChange={(open) => {
-          if (!open) {
-            setNewKey(null)
-            setCopyLabel("Copy")
-          }
-        }}
-      >
+      <Dialog open={showConfirmRotate} onOpenChange={setShowConfirmRotate}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>API Key Generated</DialogTitle>
+            <DialogTitle>Rotate API Key</DialogTitle>
             <DialogDescription>
-              Save this key — it won&apos;t be shown again.
+              Are you sure you want to rotate your API key? Your current key will
+              stop working immediately, and you will need to update it in all of
+              your IDE extensions.
             </DialogDescription>
           </DialogHeader>
-          <div className="relative">
-            <code className="block w-full rounded-lg border bg-muted p-3 text-xs font-mono break-all">
-              {newKey}
-            </code>
-          </div>
           <DialogFooter>
-            <Button onClick={handleCopy} variant="outline">
-              <Copy className="size-4 mr-1" />
-              {copyLabel}
+            <Button variant="outline" onClick={() => setShowConfirmRotate(false)}>
+              Cancel
             </Button>
             <Button
-              onClick={() => {
-                setNewKey(null)
-                setCopyLabel("Copy")
-              }}
+              variant="destructive"
+              onClick={handleRotate}
+              disabled={isRotating}
             >
-              Done
+              {isRotating ? (
+                <>
+                  <Loader2 className="size-4 mr-2 animate-spin" />
+                  Rotating...
+                </>
+              ) : (
+                "Rotate Key"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -236,4 +190,3 @@ export function ApiKeyManager({
     </div>
   )
 }
-

@@ -5,6 +5,8 @@ export type User = {
   emailVerified: Date | null;
   password: string | null;
   image: string | null;
+  apiKey: string | null;
+  apiKeyLastUsedAt: Date | null;
   createdAt: Date;
 };
 
@@ -56,14 +58,7 @@ export type CodingSession = {
   endedAt: Date;
 };
 
-export type ApiKey = {
-  id: string;
-  userId: string;
-  name: string;
-  keyHash: string;
-  lastUsedAt: Date | null;
-  createdAt: Date;
-};
+
 
 export type GitHubConnection = {
   id: string;

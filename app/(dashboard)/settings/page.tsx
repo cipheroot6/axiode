@@ -1,8 +1,8 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
-import { apiKeys, workspaceMembers, workspaces, users } from "@/lib/db/schema"
-import { eq, desc } from "drizzle-orm"
+import { workspaceMembers, workspaces, users } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
 import { ApiKeyManager } from "./api-key-manager"
 import { ProfileForm } from "@/components/settings/profile-form"
 import { PasswordForm } from "@/components/settings/password-form"
@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const userId = session.user.id
   if (!userId) redirect("/login")
 
-  const [userResult, membership, userApiKeys] = await Promise.all([
+  const [userResult, membership] = await Promise.all([
     db
       .select({
         name: users.name,
@@ -26,16 +26,14 @@ export default async function SettingsPage() {
         image: users.image,
         oauthImage: users.oauthImage,
         password: users.password,
+        apiKey: users.apiKey,
+        apiKeyLastUsedAt: users.apiKeyLastUsedAt,
       })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1),
     db.query.workspaceMembers.findFirst({
       where: eq(workspaceMembers.userId, userId),
-    }),
-    db.query.apiKeys.findMany({
-      where: eq(apiKeys.userId, userId),
-      orderBy: [desc(apiKeys.createdAt)],
     }),
   ])
 
@@ -97,12 +95,8 @@ export default async function SettingsPage() {
       {membership.role === "developer" && (
         <section>
           <ApiKeyManager
-            initialKeys={userApiKeys.map((key) => ({
-              id: key.id,
-              name: key.name,
-              lastUsedAt: key.lastUsedAt,
-              createdAt: key.createdAt,
-            }))}
+            initialKey={dbUser?.apiKey ?? null}
+            lastUsedAt={dbUser?.apiKeyLastUsedAt ?? null}
           />
         </section>
       )}

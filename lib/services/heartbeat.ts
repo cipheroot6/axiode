@@ -143,6 +143,8 @@ export type IdeSessionCache = {
   language: string | null
   project: string | null
   lastDbWriteAt: number
+  aiLineChanges: number
+  humanLineChanges: number
 }
 
 async function resolveWorkspaceId(userId: string): Promise<string> {
@@ -204,13 +206,13 @@ export async function deleteCachedSession(userId: string): Promise<void> {
   }
 }
 
-function buildSessionUpdate(hb: NormalizedHeartbeat, occurredAt: Date) {
+function buildSessionUpdate(hb: NormalizedHeartbeat, occurredAt: Date, sessionObj?: IdeSessionCache) {
   const update: Record<string, unknown> = {
     endedAt: occurredAt,
     language: hb.language,
     category: hb.category,
-    aiLineChanges: hb.ai_line_changes,
-    humanLineChanges: hb.human_line_changes,
+    aiLineChanges: sessionObj ? sessionObj.aiLineChanges : hb.ai_line_changes,
+    humanLineChanges: sessionObj ? sessionObj.humanLineChanges : hb.human_line_changes,
     agent: hb.agent,
     entityType: hb.entityType,
     isWrite: hb.isWrite,
@@ -230,9 +232,18 @@ export async function processHeartbeat(
   hb: NormalizedHeartbeat,
   userId: string,
 ) {
-  const now = Math.floor(Date.now() / 1000)
-  const ONE_DAY = 86400
-  const ONE_MINUTE = 60
+  const lockKey = `axiode:user:${userId}:session-write-lock`
+  let lockAcquired = false
+  for (let i = 0; i < 3; i++) {
+    lockAcquired = await redis.set(lockKey, "1", { nx: true, ex: 3 }) === "OK"
+    if (lockAcquired) break
+    await new Promise(r => setTimeout(r, 500))
+  }
+
+  try {
+    const now = Math.floor(Date.now() / 1000)
+    const ONE_DAY = 86400
+    const ONE_MINUTE = 60
   if (hb.time > now + ONE_MINUTE || hb.time < now - ONE_DAY) {
     throw new ValidationError("Heartbeat timestamp is out of bounds.")
   }
@@ -245,6 +256,9 @@ export async function processHeartbeat(
   const nowMs = occurredAt.getTime()
 
   if (cachedSession && (nowMs - cachedSession.endedAt) / 1000 <= SESSION_GAP_SECONDS) {
+    cachedSession.aiLineChanges = (cachedSession.aiLineChanges || 0) + (hb.ai_line_changes || 0)
+    cachedSession.humanLineChanges = (cachedSession.humanLineChanges || 0) + (hb.human_line_changes || 0)
+
     const durationSeconds = Math.floor((nowMs - cachedSession.startedAt) / 1000)
     const elapsedSinceLastWrite = (nowMs - cachedSession.lastDbWriteAt) / 1000
 
@@ -253,7 +267,7 @@ export async function processHeartbeat(
       await db
         .update(codingSessions)
         .set({
-          ...buildSessionUpdate(hb, occurredAt),
+          ...buildSessionUpdate(hb, occurredAt, cachedSession),
           durationSeconds,
           project: inferredProject ?? cachedSession.project,
         })
@@ -266,9 +280,7 @@ export async function processHeartbeat(
       scheduleSessionFlush(userId, cachedSession.id)
 
       // Invalidate statusbar cache so next fetch shows updated duration
-      const startOfDay = new Date(occurredAt)
-      startOfDay.setUTCHours(0, 0, 0, 0)
-      await redis.del(`axiode:statusbar:today:${userId}:${startOfDay.getTime()}`).catch(() => null)
+      await redis.del(`axiode:statusbar:today:${userId}`).catch(() => null)
     }
 
     cachedSession.endedAt = nowMs
@@ -305,15 +317,7 @@ export async function processHeartbeat(
     (nowMs - recentSession.endedAt.getTime()) / 1000 <= SESSION_GAP_SECONDS
   ) {
     const durationSeconds = Math.floor((nowMs - recentSession.startedAt.getTime()) / 1000)
-    await db
-      .update(codingSessions)
-      .set({
-        ...buildSessionUpdate(hb, occurredAt),
-        durationSeconds,
-        project: inferredProject ?? recentSession.project,
-      })
-      .where(eq(codingSessions.id, recentSession.id))
-
+    
     cachedSession = {
       id: recentSession.id,
       startedAt: recentSession.startedAt.getTime(),
@@ -321,7 +325,18 @@ export async function processHeartbeat(
       language: hb.language ?? recentSession.language,
       project: recentSession.project,
       lastDbWriteAt: nowMs,
+      aiLineChanges: (recentSession.aiLineChanges ?? 0) + (hb.ai_line_changes ?? 0),
+      humanLineChanges: (recentSession.humanLineChanges ?? 0) + (hb.human_line_changes ?? 0),
     }
+
+    await db
+      .update(codingSessions)
+      .set({
+        ...buildSessionUpdate(hb, occurredAt, cachedSession),
+        durationSeconds,
+        project: inferredProject ?? recentSession.project,
+      })
+      .where(eq(codingSessions.id, recentSession.id))
   } else {
     try {
       const [newSession] = await db
@@ -345,6 +360,8 @@ export async function processHeartbeat(
         language: hb.language ?? null,
         project: inferredProject ?? null,
         lastDbWriteAt: occurredAt.getTime(),
+        aiLineChanges: hb.ai_line_changes ?? 0,
+        humanLineChanges: hb.human_line_changes ?? 0,
       }
 
       // Schedule initial flush in case user only codes briefly
@@ -368,4 +385,10 @@ export async function processHeartbeat(
   }
 
   await setCachedSession(userId, cachedSession)
+
+  } finally {
+    if (lockAcquired) {
+      await redis.del(lockKey).catch(() => null)
+    }
+  }
 }

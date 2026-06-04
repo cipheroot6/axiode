@@ -32,6 +32,8 @@ export const users = pgTable("users", {
   password: text("password"), // null for OAuth-only users
   image: text("image"),
   oauthImage: text("oauth_image"),
+  apiKey: text("api_key").unique(),
+  apiKeyLastUsedAt: timestamp("api_key_last_used_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
 
@@ -174,18 +176,7 @@ export const codingSessions = pgTable("coding_sessions", {
   index("coding_sessions_workspace_ended_idx").on(table.workspaceId, table.endedAt),
 ])
 
-// ── API Keys (VS Code extension auth) ───────────────────────────────────────
-// The key itself is stored as a SHA-256 hash. The raw key is only shown once on creation.
-export const apiKeys = pgTable("api_keys", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  name: text("name").notNull(), // e.g. "VS Code — MacBook"
-  keyHash: text("key_hash").notNull().unique(), // SHA-256 hash of the raw key
-  lastUsedAt: timestamp("last_used_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-})
+
 
 
 // ── Relations ────────────────────────────────────────────────────────────────
@@ -194,7 +185,6 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   sessions: many(sessions),
   workspaceMembers: many(workspaceMembers),
   codingSessions: many(codingSessions),
-  apiKeys: many(apiKeys),
 }))
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -249,8 +239,6 @@ export const codingSessionsRelations = relations(
   })
 )
 
-export const apiKeysRelations = relations(apiKeys, ({ one }) => ({
-  user: one(users, { fields: [apiKeys.userId], references: [users.id] }),
-}))
+
 
 

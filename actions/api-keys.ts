@@ -1,54 +1,64 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { apiKeys } from "@/lib/db/schema"
+import { users } from "@/lib/db/schema"
 import { getSession } from "@/lib/auth/helpers"
-import { randomBytes, randomUUID } from "crypto"
+import { randomUUID } from "crypto"
 import { hashKey } from "@/lib/auth/api-keys"
-import { eq, and } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
-import { z } from "zod"
 import { safeAction } from "@/lib/safe-action"
-import { AuthError, ValidationError } from "@/lib/errors"
+import { AuthError } from "@/lib/errors"
+import { redis } from "@/lib/upstash/redis"
 
-export const generateApiKey = safeAction(async (name: string) => {
+export const getOrCreateApiKey = safeAction(async () => {
   const session = await getSession()
   if (!session?.user?.id) throw new AuthError()
 
-  if (typeof name !== "string") {
-    throw new ValidationError("Name is required and must be a string.")
-  }
-  const trimmedName = name.trim()
-  if (!trimmedName) {
-    throw new ValidationError("Name is required.")
-  }
-  if (trimmedName.length > 100) {
-    throw new ValidationError("Name must be 100 characters or less.")
-  }
-
-  const rawKey = `axiode_${randomUUID()}`
-  const keyHash = hashKey(rawKey)
-
-  await db.insert(apiKeys).values({
-    userId: session.user.id,
-    name: trimmedName,
-    keyHash,
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.user.id),
+    columns: { apiKey: true, apiKeyLastUsedAt: true },
   })
 
+  if (user?.apiKey) {
+    return { 
+      rawKey: user.apiKey, 
+      lastUsedAt: user.apiKeyLastUsedAt 
+    }
+  }
+
+  const newKey = `axiode_${randomUUID()}`
+
+  await db
+    .update(users)
+    .set({ apiKey: newKey })
+    .where(eq(users.id, session.user.id))
+
   revalidatePath("/settings")
-  return { rawKey }
+  return { rawKey: newKey, lastUsedAt: null }
 })
 
-export const revokeApiKey = safeAction(async (keyId: string) => {
+export const rotateApiKey = safeAction(async () => {
   const session = await getSession()
   if (!session?.user?.id) throw new AuthError()
 
-  const parsed = z.string().uuid().safeParse(keyId)
-  if (!parsed.success) throw new ValidationError("Invalid key ID format")
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.user.id),
+    columns: { apiKey: true },
+  })
+
+  if (user?.apiKey) {
+    const oldCacheKey = `axiode:apikey:${hashKey(user.apiKey)}`
+    await redis.del(oldCacheKey).catch(() => null)
+  }
+
+  const newKey = `axiode_${randomUUID()}`
 
   await db
-    .delete(apiKeys)
-    .where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, session.user.id)))
+    .update(users)
+    .set({ apiKey: newKey, apiKeyLastUsedAt: null })
+    .where(eq(users.id, session.user.id))
 
   revalidatePath("/settings")
+  return { rawKey: newKey }
 })

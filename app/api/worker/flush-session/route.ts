@@ -26,7 +26,8 @@ async function handler(req: NextRequest) {
 
     // Only flush if user has been idle for at least the session gap
     if (idleSeconds >= SESSION_GAP_SECONDS) {
-      const finalDuration = Math.floor((cachedSession.endedAt - cachedSession.startedAt) / 1000)
+      let finalDuration = Math.floor((cachedSession.endedAt - cachedSession.startedAt) / 1000)
+      if (finalDuration === 0) finalDuration = 1;
 
       if (finalDuration > 0) {
         await db
@@ -42,9 +43,7 @@ async function handler(req: NextRequest) {
       await deleteCachedSession(userId)
 
       // Invalidate statusbar cache for the day of this session
-      const startOfDay = new Date(cachedSession.endedAt)
-      startOfDay.setUTCHours(0, 0, 0, 0)
-      await redis.del(`axiode:statusbar:today:${userId}:${startOfDay.getTime()}`).catch(() => null)
+      await redis.del(`axiode:statusbar:today:${userId}`).catch(() => null)
 
       return NextResponse.json({ flushed: true, reason: "idle_threshold_reached", sessionId })
     }
@@ -62,7 +61,8 @@ async function handler(req: NextRequest) {
   }
 
   const dbDuration = dbSession.durationSeconds ?? 0
-  const computedDuration = Math.floor((dbSession.endedAt.getTime() - dbSession.startedAt.getTime()) / 1000)
+  let computedDuration = Math.floor((dbSession.endedAt.getTime() - dbSession.startedAt.getTime()) / 1000)
+  if (computedDuration === 0) computedDuration = 1;
 
   if (dbDuration !== computedDuration && computedDuration > 0) {
     await db
@@ -73,9 +73,7 @@ async function handler(req: NextRequest) {
       .where(eq(codingSessions.id, sessionId))
 
     // Invalidate statusbar cache for the day of this session
-    const startOfDay = new Date(dbSession.endedAt)
-    startOfDay.setUTCHours(0, 0, 0, 0)
-    await redis.del(`axiode:statusbar:today:${userId}:${startOfDay.getTime()}`).catch(() => null)
+    await redis.del(`axiode:statusbar:today:${userId}`).catch(() => null)
 
     return NextResponse.json({ flushed: true, reason: "db_fallback_mismatch_corrected", sessionId })
   }

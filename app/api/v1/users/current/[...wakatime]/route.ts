@@ -51,13 +51,13 @@ export async function GET(
       throw new AuthError("Missing or invalid authorization scheme.")
     }
 
-    const apiKey = await validateApiKey(rawKey)
-    if (!apiKey) {
+    const user = await validateApiKey(rawKey)
+    if (!user) {
       throw new AuthError("Invalid API key.")
     }
 
     // Token-based rate limiting — per-key, not per-IP
-    await rateLimitByKey(`apikey:${apiKey.keyHash}`)
+    await rateLimitByKey(`apikey:${user.id}`)
 
     const tzOffset = parseInt(req.headers.get("x-timezone-offset") ?? "0", 10) || 0
     const now = new Date()
@@ -66,8 +66,8 @@ export async function GET(
     const startOfTomorrow = new Date(startOfDay)
     startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
 
-    // Cache key includes userId + day + tzOffset so different timezones get their own cache
-    const cacheKey = `axiode:statusbar:today:${apiKey.userId}:${startOfDay.getTime()}`
+    // Cache key includes only userId because it's a short-lived (60s) cache and is explicitly invalidated on heartbeats
+    const cacheKey = `axiode:statusbar:today:${user.id}`
     const cached = await redis.get<number>(cacheKey).catch(() => null)
     const totalSeconds = cached !== null
       ? cached
@@ -76,7 +76,7 @@ export async function GET(
             .select({ totalSeconds: sql<number>`COALESCE(SUM(duration_seconds), 0)` })
             .from(codingSessions)
             .where(and(
-              eq(codingSessions.userId, apiKey.userId),
+              eq(codingSessions.userId, user.id),
               eq(codingSessions.source, "ide"),
               gte(codingSessions.startedAt, startOfDay),
               lt(codingSessions.startedAt, startOfTomorrow),
@@ -94,7 +94,7 @@ export async function GET(
     return NextResponse.json({
       data: {
         id: crypto.randomUUID(),
-        user_id: apiKey.userId,
+        user_id: user.id,
         range: "today",
         is_including_today: true,
         total_seconds: totalSeconds,
@@ -141,13 +141,13 @@ export async function POST(
       throw new AuthError("Missing or invalid authorization scheme.")
     }
 
-    const apiKey = await validateApiKey(rawKey)
-    if (!apiKey) {
+    const user = await validateApiKey(rawKey)
+    if (!user) {
       throw new AuthError("Invalid API key.")
     }
 
     // Token-based rate limiting — per-key, not per-IP
-    await rateLimitByKey(`apikey:${apiKey.keyHash}`)
+    await rateLimitByKey(`apikey:${user.id}`)
 
     let body: unknown
     try {
@@ -163,7 +163,7 @@ export async function POST(
     // Process sequentially — concurrent writes to the same user's session cache
     // cause race conditions and duplicate sessions
     for (const hb of heartbeats) {
-      await processHeartbeat(hb, apiKey.userId)
+      await processHeartbeat(hb, user.id)
     }
 
     // wakatime-cli expects a response with a `data.id` field.
