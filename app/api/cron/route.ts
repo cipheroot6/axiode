@@ -37,7 +37,7 @@ async function handler() {
 
   // ── Data retention enforcement ──────────────────────────────────────────────
   // Runs daily. Deletes coding_sessions older than each workspace's active plan historyDays limit.
-  // Keeps Neon storage microscopic — protects you from surprise storage bills.
+  // Keeps DB storage microscopic — protects you from surprise storage bills.
   // We resolve each workspace's retention days dynamically, falling back to a 30-day window
   // for expired trials to block unbounded accumulation, and capping deletions to 10 batches max.
   const allWorkspaces = await db

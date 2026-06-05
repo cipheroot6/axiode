@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { extractApiKeyFromRequest, validateApiKey } from "@/lib/auth/api-keys"
-import { normalizeHeartbeat, processHeartbeat, getCachedSession } from "@/lib/services/heartbeat"
 import { handleApiError } from "@/lib/safe-action"
-import { AuthError, ValidationError, AppError } from "@/lib/errors"
+import { AuthError, AppError } from "@/lib/errors"
 import { rateLimitByKey, checkPayloadSize } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
 import { codingSessions } from "@/lib/db/schema"
@@ -82,22 +81,10 @@ export async function GET(
               lt(codingSessions.startedAt, startOfTomorrow),
             ))
           const val = Number(result?.totalSeconds ?? 0)
-          // Cache for 60s — cuts Neon reads ~60x at scale
+          // Cache for 60s — cuts database reads ~60x at scale
           await redis.set(cacheKey, val, { ex: 60 }).catch(() => null)
           return val
         })()
-
-    // Add any active session duration that hasn't been written to the DB yet to show real-time updates
-    const activeSession = await getCachedSession(user.id)
-    if (activeSession && activeSession.endedAt > activeSession.lastDbWriteAt) {
-      if (activeSession.endedAt > startOfDay.getTime()) {
-        const unwrittenStart = Math.max(activeSession.lastDbWriteAt, startOfDay.getTime())
-        const unwrittenEnd = Math.min(activeSession.endedAt, startOfTomorrow.getTime())
-        if (unwrittenEnd > unwrittenStart) {
-          totalSeconds += Math.floor((unwrittenEnd - unwrittenStart) / 1000)
-        }
-      }
-    }
 
     const text = formatDuration(totalSeconds)
     const dig = digital(totalSeconds)
@@ -141,63 +128,3 @@ export async function GET(
   }
 }
 
-export async function POST(
-  req: NextRequest,
-) {
-  try {
-    // Check payload size before reading the body
-    checkPayloadSize(req.headers.get("content-length"))
-
-    const rawKey = extractApiKeyFromRequest(req)
-    if (!rawKey) {
-      throw new AuthError("Missing or invalid authorization scheme.")
-    }
-
-    const user = await validateApiKey(rawKey)
-    if (!user) {
-      throw new AuthError("Invalid API key.")
-    }
-
-    // Token-based rate limiting — per-key, not per-IP
-    await rateLimitByKey(`apikey:${user.id}`)
-
-    let body: unknown
-    try {
-      body = await req.json()
-    } catch {
-      throw new ValidationError("Invalid JSON payload.")
-    }
-
-    const rawHeartbeats = Array.isArray(body) ? body : [body]
-    const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as { time: number }).time - (b as { time: number }).time)
-
-    // Process sequentially — concurrent writes to the same user's session cache
-    // cause race conditions and duplicate sessions
-    for (const raw of sorted) {
-      try {
-        const hb = normalizeHeartbeat(raw)
-        await processHeartbeat(hb, user.id)
-      } catch (err) {
-        // Skip invalid heartbeats (e.g. out of bounds timestamp, missing entity, invalid shape)
-        // so that the rest of the batch can succeed and wakatime-cli clears its offline queue.
-        if (err instanceof ValidationError || (err && typeof err === 'object' && 'issues' in err)) {
-          console.error("Skipping invalid heartbeat:", err instanceof Error ? err.message : err)
-          continue
-        }
-        throw err
-      }
-    }
-
-    // wakatime-cli expects a response with a `data.id` field.
-    // Without it the CLI logs errors, though heartbeats still go through.
-    return NextResponse.json({
-      data: {
-        id: crypto.randomUUID(),
-      },
-    })
-  } catch (error) {
-    const res = handleApiError(error)
-    const status = error instanceof AppError ? error.statusCode : 500
-    return NextResponse.json(res, { status })
-  }
-}

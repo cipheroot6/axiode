@@ -33,7 +33,7 @@ export const inviteMember = safeAction(async (data: { workspaceId: string; email
   const guard = await requireWorkspaceRole(workspaceId, ["primary_owner", "co_owner"])
   if (!guard.success) throw new ForbiddenError("Only workspace owners can invite members")
 
-    // Note: Neon HTTP driver does not support interactive transactions
+    // Note: HTTP driver does not support interactive transactions
     const [workspace] = await db
       .select()
       .from(workspaces)
@@ -94,7 +94,7 @@ export const acceptInvite = safeAction(async (token: string) => {
   const session = await getSession()
   if (!session?.user?.id) throw new AuthError("You must be logged in to accept invitations.")
 
-  // Note: Neon HTTP driver does not support interactive transactions
+  // Note: HTTP driver does not support interactive transactions
   const invite = await db.query.workspaceInvites.findFirst({
       where: eq(workspaceInvites.token, token),
     })

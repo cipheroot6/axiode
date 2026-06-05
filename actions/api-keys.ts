@@ -65,6 +65,20 @@ export const rotateApiKey = safeAction(async () => {
   if (user?.apiKey) {
     const oldCacheKey = `axiode:apikey:${hashKey(user.apiKey)}`
     await redis.del(oldCacheKey).catch(() => null)
+
+    // Delete old key from Cloudflare KV
+    if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_KV_NAMESPACE_ID) {
+      try {
+        await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${user.apiKey}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
+          }
+        });
+      } catch (err) {
+        console.error("Failed to delete old API key from Cloudflare KV:", err);
+      }
+    }
   }
 
   const newKey = `axiode_${randomUUID()}`

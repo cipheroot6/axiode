@@ -55,7 +55,7 @@ test("safeAction - ForbiddenError returns custom error without capturing Sentry"
 test("safeAction - generic Error captures exception in Sentry and returns database error code", async () => {
   resetMock()
   const mockFn = async () => {
-    throw new Error("Neon DB connection limit reached")
+    throw new Error("DB connection limit reached")
   }
   const wrapped = safeAction(mockFn)
   
@@ -66,5 +66,5 @@ test("safeAction - generic Error captures exception in Sentry and returns databa
   assert.strictEqual(result.code, undefined)
   
   assert.ok(lastCapturedException instanceof Error)
-  assert.strictEqual((lastCapturedException as Error).message, "Neon DB connection limit reached")
+  assert.strictEqual((lastCapturedException as Error).message, "DB connection limit reached")
 })

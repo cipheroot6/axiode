@@ -44,7 +44,7 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
 
   // 1. Workspace shareable link (workspace.inviteToken)
   if (timingSafeCompare(workspace.inviteToken, token)) {
-      // Note: Neon HTTP driver does not support interactive transactions
+      // Note: HTTP driver does not support interactive transactions
       // We will perform queries sequentially
       const [lockedWorkspace] = await db
         .select()
