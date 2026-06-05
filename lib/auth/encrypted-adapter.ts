@@ -1,12 +1,12 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter"
 import type { Adapter } from "@auth/core/adapters"
-import type { NeonHttpDatabase } from "drizzle-orm/neon-http"
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js"
 import { encrypt } from "./token-encryption"
 import * as schema from "@/lib/db/schema"
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
 
 export function EncryptedDrizzleAdapter(
-  db: NeonHttpDatabase<typeof schema>,
+  db: PostgresJsDatabase<typeof schema>,
   tables: {
     usersTable: typeof schema.users
     accountsTable: typeof schema.accounts

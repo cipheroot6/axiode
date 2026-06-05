@@ -1,8 +1,8 @@
 import dotenv from "dotenv"
 dotenv.config({ path: ".env.local" })
 
-import { drizzle } from "drizzle-orm/neon-http"
-import { neon } from "@neondatabase/serverless"
+import { drizzle } from "drizzle-orm/postgres-js"
+import postgres from "postgres"
 import * as schema from "../lib/db/schema"
 import { decrypt } from "../lib/auth/token-encryption"
 
@@ -14,8 +14,8 @@ async function run() {
       console.error("DATABASE_URL is not set in environment")
       return
     }
-    const sql = neon(url)
-    const db = drizzle(sql, { schema })
+    const client = postgres(url, { max: 1, prepare: false })
+    const db = drizzle(client, { schema })
 
     const connections = await db.select().from(schema.githubConnections)
     console.log(`Found ${connections.length} connections.`)

@@ -12,8 +12,8 @@
  * Usage: node --import ./scripts/test-loader.js --experimental-strip-types scripts/seed-basic.ts
  */
 import { config } from "dotenv"
-import { neon } from "@neondatabase/serverless"
-import { drizzle } from "drizzle-orm/neon-http"
+import postgres from "postgres"
+import { drizzle } from "drizzle-orm/postgres-js"
 import bcrypt from "bcryptjs"
 import { randomBytes } from "crypto"
 import { eq } from "drizzle-orm"
@@ -249,8 +249,8 @@ async function main() {
   const dbUrl = process.env.DATABASE_URL
   if (!dbUrl) { console.error("DATABASE_URL not set"); process.exit(1) }
 
-  const connection = neon(dbUrl)
-  const db = drizzle(connection, { schema })
+  const client = postgres(dbUrl, { max: 1, prepare: false })
+  const db = drizzle(client, { schema })
 
   // Check if workspace already exists
   const existing = await db.select({ id: schema.workspaces.id })

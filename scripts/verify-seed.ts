@@ -3,8 +3,8 @@
  * Usage: node --import ./scripts/test-loader.js --experimental-strip-types scripts/verify-seed.ts
  */
 import { config } from "dotenv"
-import { neon } from "@neondatabase/serverless"
-import { drizzle } from "drizzle-orm/neon-http"
+import postgres from "postgres"
+import { drizzle } from "drizzle-orm/postgres-js"
 import { sql, eq, and, gte, lt } from "drizzle-orm"
 import { subDays } from "date-fns"
 import * as schema from "../lib/db/schema"
@@ -25,8 +25,8 @@ async function main() {
   const dbUrl = process.env.DATABASE_URL
   if (!dbUrl) { console.error("DATABASE_URL not set"); process.exit(1) }
 
-  const connection = neon(dbUrl)
-  const db = drizzle(connection, { schema })
+  const client = postgres(dbUrl, { max: 1, prepare: false })
+  const db = drizzle(client, { schema })
 
   for (const ws of WORKSPACES) {
     console.log(`\n╔══════════════════════════════════════════════════╗`)

@@ -1,7 +1,7 @@
 import { config } from "dotenv"
-import { neon } from "@neondatabase/serverless"
+import postgres from "postgres"
 import { sql } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/neon-http"
+import { drizzle } from "drizzle-orm/postgres-js"
 import * as schema from "../lib/db/schema"
 
 config({ path: ".env.local" })
@@ -13,11 +13,11 @@ async function main() {
     process.exit(1)
   }
 
-  const connection = neon(dbUrl)
-  const db = drizzle(connection, { schema })
+  const client = postgres(dbUrl, { max: 1, prepare: false })
+  const db = drizzle(client, { schema })
 
   await db.execute(sql`SELECT 1 AS ok`)
-  console.log("✓ Database connected via Neon HTTP")
+  console.log("✓ Database connected via postgres-js")
 
   const dbTables = await db.execute(
     sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`

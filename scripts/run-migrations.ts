@@ -1,12 +1,12 @@
-import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
-import { migrate } from 'drizzle-orm/neon-http/migrator';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { config } from 'dotenv';
 
 config({ path: '.env.local' });
 
-const sql = neon(process.env.DATABASE_URL!);
-const db = drizzle(sql);
+const client = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
+const db = drizzle(client);
 
 async function main() {
   console.log("Running migrations...");

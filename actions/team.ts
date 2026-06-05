@@ -38,20 +38,20 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
       throw new ForbiddenError("Only the primary owner can transfer workspace ownership.")
     }
 
-    // Use db.batch for atomic operations as Neon HTTP does not support interactive transactions
-    await db.batch([
+    // Use transaction for atomic ownership transfer
+    await db.transaction(async (tx) => {
       // 1. Promote target user to primary_owner
-      db.update(workspaceMembers)
+      await tx.update(workspaceMembers)
         .set({ role: "primary_owner" })
         .where(
           and(
             eq(workspaceMembers.workspaceId, workspaceId),
             eq(workspaceMembers.userId, targetUserId)
           )
-        ),
+        )
 
       // 2. Demote initiating primary owner to co_owner
-      db.update(workspaceMembers)
+      await tx.update(workspaceMembers)
         .set({ role: "co_owner" })
         .where(
           and(
@@ -59,7 +59,7 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
             eq(workspaceMembers.userId, membership.userId)
           )
         )
-    ])
+    })
 
     await invalidateWorkspaceMemberCache(workspaceId, targetUserId)
     await invalidateWorkspaceMemberCache(workspaceId, membership.userId)
