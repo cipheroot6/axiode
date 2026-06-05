@@ -3,6 +3,7 @@ import type { Session } from "next-auth"
 import type { JWT } from "next-auth/jwt"
 
 import Google from "next-auth/providers/google"
+import GitHub from "next-auth/providers/github"
 import Credentials from "next-auth/providers/credentials"
 import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
@@ -29,6 +30,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID || process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET,
+      allowDangerousEmailAccountLinking: true,
+    }),
+    GitHub({
+      clientId: process.env.GITHUB_CLIENT_ID || process.env.AUTH_GITHUB_ID,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || process.env.AUTH_GITHUB_SECRET,
       allowDangerousEmailAccountLinking: true,
     }),
     Credentials({
@@ -200,7 +206,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       // Cache the OAuth profile picture in the oauthImage database column
-      if (user.id && user.image && account?.provider === "google") {
+      if (user.id && user.image && (account?.provider === "google" || account?.provider === "github")) {
         try {
           await db
             .update(users)
@@ -218,7 +224,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   events: {
     async linkAccount({ user, account }) {
       // Set the initial profile picture for new signups
-      if (user.id && user.image && account?.provider === "google") {
+      if (user.id && user.image && (account?.provider === "google" || account?.provider === "github")) {
         await db
           .update(users)
           .set({ oauthImage: user.image })
