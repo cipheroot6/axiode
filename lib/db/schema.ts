@@ -161,6 +161,7 @@ export const codingSessions = pgTable("coding_sessions", {
   aiLineChanges: integer("ai_line_changes"),
   humanLineChanges: integer("human_line_changes"),
   agent: text("agent"),
+  entity: text("entity"),
   // valid values: "file" | "app" | "domain"
   entityType: text("entity_type"),
   plugin: text("plugin"),
@@ -174,6 +175,7 @@ export const codingSessions = pgTable("coding_sessions", {
   index("coding_sessions_workspace_started_idx").on(table.workspaceId, table.startedAt),
   index("coding_sessions_user_source_ended_idx").on(table.userId, table.source, table.endedAt),
   index("coding_sessions_workspace_ended_idx").on(table.workspaceId, table.endedAt),
+  index("coding_sessions_user_source_project_ended_idx").on(table.userId, table.source, table.project, table.endedAt),
 ])
 
 

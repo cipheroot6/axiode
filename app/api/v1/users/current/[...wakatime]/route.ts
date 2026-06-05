@@ -65,7 +65,7 @@ export async function GET(
     const startOfTomorrow = new Date(startOfDay)
     startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
 
-    // Cache key includes only userId because it's a short-lived (60s) cache and is explicitly invalidated on heartbeats
+    // Cache key includes only userId. Note: this cache is no longer explicitly invalidated on heartbeats since the worker migration, so we rely on the short 60s TTL.
     const cacheKey = `axiode:statusbar:today:${user.id}`
     const cached = await redis.get<number>(cacheKey).catch(() => null)
     let totalSeconds = cached !== null

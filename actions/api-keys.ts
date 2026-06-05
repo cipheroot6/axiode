@@ -21,6 +21,24 @@ export const getOrCreateApiKey = safeAction(async () => {
   })
 
   if (user?.apiKey) {
+    // Sync existing key to Cloudflare KV to ensure edge compatibility
+    if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_KV_NAMESPACE_ID) {
+      try {
+        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${user.apiKey}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
+          },
+          body: session.user.id
+        });
+        if (!response.ok) {
+          console.error(`Failed to sync existing API key to Cloudflare KV: ${await response.text()}`);
+        }
+      } catch (err) {
+        console.error("Failed to sync existing API key to Cloudflare KV:", err);
+      }
+    }
+
     return { 
       rawKey: user.apiKey, 
       lastUsedAt: user.apiKeyLastUsedAt 
@@ -29,25 +47,29 @@ export const getOrCreateApiKey = safeAction(async () => {
 
   const newKey = `axiode_${randomUUID()}`
 
-  await db
-    .update(users)
-    .set({ apiKey: newKey })
-    .where(eq(users.id, session.user.id))
-
   // Sync to Cloudflare KV
   if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_KV_NAMESPACE_ID) {
     try {
-      await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${newKey}`, {
+      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${newKey}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
         },
         body: session.user.id
       });
+      if (!response.ok) {
+        throw new Error(`Cloudflare KV sync failed: ${await response.text()}`);
+      }
     } catch (err) {
       console.error("Failed to sync API key to Cloudflare KV:", err);
+      throw new Error("Failed to provision API key at the edge. Please try again.");
     }
   }
+
+  await db
+    .update(users)
+    .set({ apiKey: newKey })
+    .where(eq(users.id, session.user.id))
 
   revalidatePath("/settings")
   return { rawKey: newKey, lastUsedAt: null }
@@ -83,25 +105,29 @@ export const rotateApiKey = safeAction(async () => {
 
   const newKey = `axiode_${randomUUID()}`
 
-  await db
-    .update(users)
-    .set({ apiKey: newKey, apiKeyLastUsedAt: null })
-    .where(eq(users.id, session.user.id))
-
   // Sync to Cloudflare KV
   if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_KV_NAMESPACE_ID) {
     try {
-      await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${newKey}`, {
+      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${newKey}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
         },
         body: session.user.id
       });
+      if (!response.ok) {
+        throw new Error(`Cloudflare KV sync failed: ${await response.text()}`);
+      }
     } catch (err) {
       console.error("Failed to sync API key to Cloudflare KV:", err);
+      throw new Error("Failed to provision API key at the edge. Please try again.");
     }
   }
+
+  await db
+    .update(users)
+    .set({ apiKey: newKey, apiKeyLastUsedAt: null })
+    .where(eq(users.id, session.user.id))
 
   revalidatePath("/settings")
   return { rawKey: newKey }
