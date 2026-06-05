@@ -66,13 +66,16 @@ export async function GET(
     startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1)
 
     // Cache key includes only userId. Note: this cache is no longer explicitly invalidated on heartbeats since the worker migration, so we rely on the short 60s TTL.
-    const cacheKey = `axiode:statusbar:today:${user.id}`
-    const cached = await redis.get<number>(cacheKey).catch(() => null)
-    let totalSeconds = cached !== null
+    const cacheKey = `axiode:statusbar:today:v2:${user.id}`
+    const cached = await redis.get<Array<{ category: string, totalSeconds: number }>>(cacheKey).catch(() => null)
+    let categoryData = cached !== null
       ? cached
       : await (async () => {
-          const [result] = await db
-            .select({ totalSeconds: sql<number>`COALESCE(SUM(duration_seconds), 0)` })
+          const results = await db
+            .select({
+              category: sql<string>`COALESCE(${codingSessions.category}, 'coding')`,
+              totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`
+            })
             .from(codingSessions)
             .where(and(
               eq(codingSessions.userId, user.id),
@@ -80,15 +83,41 @@ export async function GET(
               gte(codingSessions.startedAt, startOfDay),
               lt(codingSessions.startedAt, startOfTomorrow),
             ))
-          const val = Number(result?.totalSeconds ?? 0)
-          // Cache for 60s — cuts database reads ~60x at scale
+            .groupBy(sql`COALESCE(${codingSessions.category}, 'coding')`)
+          
+          const val = results.map(r => ({
+            category: r.category,
+            totalSeconds: Number(r.totalSeconds)
+          }))
+          
+          // Cache for 60s
           await redis.set(cacheKey, val, { ex: 60 }).catch(() => null)
           return val
         })()
 
+    const totalSeconds = categoryData.reduce((acc, curr) => acc + curr.totalSeconds, 0)
+
     const text = formatDuration(totalSeconds)
     const dig = digital(totalSeconds)
     const dec = decimal(totalSeconds)
+
+    const categories = categoryData.map(c => ({
+      name: c.category,
+      text: formatDuration(c.totalSeconds),
+      total_seconds: c.totalSeconds,
+      digital: digital(c.totalSeconds),
+      decimal: decimal(c.totalSeconds),
+    }))
+
+    if (categories.length === 0) {
+      categories.push({
+        name: "coding",
+        text,
+        total_seconds: totalSeconds,
+        digital: dig,
+        decimal: dec,
+      })
+    }
 
     return NextResponse.json({
       data: {
@@ -110,15 +139,7 @@ export async function GET(
           hours: Math.floor(totalSeconds / 3600),
           minutes: Math.round((totalSeconds % 3600) / 60),
         },
-        categories: [
-          {
-            name: "coding",
-            text,
-            total_seconds: totalSeconds,
-            digital: dig,
-            decimal: dec,
-          },
-        ],
+        categories,
       },
     })
   } catch (error) {

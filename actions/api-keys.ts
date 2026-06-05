@@ -11,6 +11,36 @@ import { safeAction } from "@/lib/safe-action"
 import { AuthError } from "@/lib/errors"
 import { redis } from "@/lib/upstash/redis"
 
+export const syncExistingApiKey = safeAction(async () => {
+  const session = await getSession()
+  if (!session?.user?.id) return { success: false }
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.user.id),
+    columns: { apiKey: true },
+  })
+
+  if (user?.apiKey) {
+    if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_KV_NAMESPACE_ID) {
+      try {
+        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces/${process.env.CLOUDFLARE_KV_NAMESPACE_ID}/values/${user.apiKey}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
+          },
+          body: session.user.id
+        });
+        if (!response.ok) {
+          console.error(`Failed to sync existing API key to Cloudflare KV: ${await response.text()}`);
+        }
+      } catch (err) {
+        console.error("Failed to sync existing API key to Cloudflare KV:", err);
+      }
+    }
+  }
+  return { success: true }
+})
+
 export const getOrCreateApiKey = safeAction(async () => {
   const session = await getSession()
   if (!session?.user?.id) throw new AuthError()

@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/dialog"
 import { Card, CardContent } from "@/components/ui/card"
 import { Copy, RefreshCw, Loader2, Eye, EyeOff } from "lucide-react"
-import { getOrCreateApiKey, rotateApiKey } from "@/actions/api-keys"
+import { useEffect } from "react"
+import { getOrCreateApiKey, rotateApiKey, syncExistingApiKey } from "@/actions/api-keys"
 import { toast } from "sonner"
 
 function formatDate(date: Date | null): string {
@@ -41,6 +42,12 @@ export function ApiKeyManager({
   const [isGenerating, setIsGenerating] = useState(false)
   const [showConfirmRotate, setShowConfirmRotate] = useState(false)
   const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    if (initialKey) {
+      syncExistingApiKey().catch(console.error)
+    }
+  }, [initialKey])
 
   async function handleGenerate() {
     setIsGenerating(true)
