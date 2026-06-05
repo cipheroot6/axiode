@@ -1,6 +1,6 @@
 import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers } from "@/lib/db/schema"
-import { eq, and, desc, asc } from "drizzle-orm"
+import { eq, and, desc, asc, lte } from "drizzle-orm"
 import { z } from "zod"
 import { ValidationError, NotFoundError } from "@/lib/errors"
 import { redis } from "@/lib/upstash/redis"
@@ -242,10 +242,9 @@ export async function processHeartbeat(
 
   try {
     const now = Math.floor(Date.now() / 1000)
-    const ONE_DAY = 86400
     const ONE_MINUTE = 60
-  if (hb.time > now + ONE_MINUTE || hb.time < now - ONE_DAY) {
-    throw new ValidationError("Heartbeat timestamp is out of bounds.")
+  if (hb.time > now + ONE_MINUTE) {
+    throw new ValidationError("Heartbeat timestamp is out of bounds (in the future).")
   }
 
   const occurredAt = new Date(hb.time * 1000)
@@ -307,6 +306,7 @@ export async function processHeartbeat(
       and(
         eq(codingSessions.userId, userId),
         eq(codingSessions.source, "ide"),
+        lte(codingSessions.startedAt, occurredAt),
       ),
     )
     .orderBy(desc(codingSessions.endedAt))
@@ -316,12 +316,13 @@ export async function processHeartbeat(
     recentSession &&
     (nowMs - recentSession.endedAt.getTime()) / 1000 <= SESSION_GAP_SECONDS
   ) {
-    const durationSeconds = Math.floor((nowMs - recentSession.startedAt.getTime()) / 1000)
+    const newEndedAt = Math.max(nowMs, recentSession.endedAt.getTime())
+    const durationSeconds = Math.floor((newEndedAt - recentSession.startedAt.getTime()) / 1000)
     
     cachedSession = {
       id: recentSession.id,
       startedAt: recentSession.startedAt.getTime(),
-      endedAt: nowMs,
+      endedAt: newEndedAt,
       language: hb.language ?? recentSession.language,
       project: recentSession.project,
       lastDbWriteAt: nowMs,

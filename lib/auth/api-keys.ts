@@ -35,6 +35,10 @@ export function extractApiKeyFromRequest(req: NextRequest): string | null {
       }
       const username = decoded.slice(0, colonIdx).trim()
       const password = decoded.slice(colonIdx + 1).trim()
+      
+      if (password && (password.startsWith('waka_') || password.startsWith('axiode_') || password.length === 36 || password.length === 64)) {
+        return password
+      }
       return username || password || null
     } catch {
       return null
@@ -45,9 +49,12 @@ export function extractApiKeyFromRequest(req: NextRequest): string | null {
 }
 
 export async function validateApiKey(rawKey: string): Promise<User | null> {
-  const normalizedKey = rawKey.startsWith("waka_")
-    ? "axiode_" + rawKey.slice(5)
-    : rawKey;
+  let normalizedKey = rawKey;
+  if (rawKey.startsWith("waka_")) {
+    normalizedKey = "axiode_" + rawKey.slice(5);
+  } else if (!rawKey.startsWith("axiode_") && rawKey.length === 36) {
+    normalizedKey = "axiode_" + rawKey;
+  }
   // We now use the raw normalized key to query the DB directly, as it's no longer hashed
   const cacheKey = `axiode:apikey:${hashKey(normalizedKey)}`
 

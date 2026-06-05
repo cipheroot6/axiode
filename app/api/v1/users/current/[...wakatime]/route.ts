@@ -170,12 +170,22 @@ export async function POST(
 
     const rawHeartbeats = Array.isArray(body) ? body : [body]
     const sorted = rawHeartbeats.sort((a: unknown, b: unknown) => (a as { time: number }).time - (b as { time: number }).time)
-    const heartbeats = sorted.map(normalizeHeartbeat)
 
     // Process sequentially — concurrent writes to the same user's session cache
     // cause race conditions and duplicate sessions
-    for (const hb of heartbeats) {
-      await processHeartbeat(hb, user.id)
+    for (const raw of sorted) {
+      try {
+        const hb = normalizeHeartbeat(raw)
+        await processHeartbeat(hb, user.id)
+      } catch (err) {
+        // Skip invalid heartbeats (e.g. out of bounds timestamp, missing entity, invalid shape)
+        // so that the rest of the batch can succeed and wakatime-cli clears its offline queue.
+        if (err instanceof ValidationError || (err && typeof err === 'object' && 'issues' in err)) {
+          console.error("Skipping invalid heartbeat:", err instanceof Error ? err.message : err)
+          continue
+        }
+        throw err
+      }
     }
 
     // wakatime-cli expects a response with a `data.id` field.
