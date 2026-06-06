@@ -1,5 +1,7 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
+import Link from "next/link"
+import { buttonVariants } from "@/components/ui/button"
 import { db } from "@/lib/db"
 import { workspaceMembers, codingSessions } from "@/lib/db/schema"
 import { eq, desc, sql, and, gte } from "drizzle-orm"
@@ -20,11 +22,18 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { formatDuration, formatDate } from "@/lib/utils"
+import { formatDuration, formatDate, groupSessions } from "@/lib/utils"
 import { subDays } from "date-fns"
 import { SessionDetailPopover } from "@/components/sessions/SessionDetailPopover"
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const sp = await searchParams
+  const sessionsLimit = parseInt(sp.limit as string) || 10
+
   const session = await getSession()
   if (!session?.user) redirect("/login")
 
@@ -46,8 +55,8 @@ export default async function DashboardPage() {
           gte(codingSessions.durationSeconds, 10)
         ),
         orderBy: [desc(codingSessions.startedAt)],
-        limit: 10,
-      }),
+        limit: sessionsLimit * 5,
+      }).then((sessions) => groupSessions(sessions).slice(0, sessionsLimit)),
       db
         .select({ count: sql<number>`count(*)` })
         .from(codingSessions)
@@ -176,6 +185,18 @@ export default async function DashboardPage() {
               ))
             )}
           </div>
+
+          {recentSessions.length === sessionsLimit && (
+            <div className="mt-6 flex justify-center">
+              <Link
+                href={`/dashboard?limit=${sessionsLimit + 10}`}
+                scroll={false}
+                className={buttonVariants({ variant: "outline", size: "sm", className: "bg-transparent text-white hover:bg-white/[0.04] border-white/[0.1]" })}
+              >
+                Load More
+              </Link>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

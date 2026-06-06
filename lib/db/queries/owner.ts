@@ -2,7 +2,7 @@ import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
 import { eq, and, gte, sql, desc, lt, inArray, SQL, or } from "drizzle-orm"
 import { subDays, subMinutes } from "date-fns"
-import { isValidTimezone } from "@/lib/utils"
+import { isValidTimezone, groupSessions } from "@/lib/utils"
 
 // ─── Team Overview ───────────────────────────────────────────────────────────
 
@@ -137,7 +137,7 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
 
 // Full profile for one dev — same data as the dev sees on their own pages
 // but fetched by the owner for any memberId in their workspace
-export async function getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC") {
+export async function getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC", sessionsLimit: number = 20) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
@@ -221,7 +221,8 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
         )
       )
       .orderBy(desc(codingSessions.startedAt))
-      .limit(20),
+      .limit(sessionsLimit * 5)
+      .then(sessions => groupSessions(sessions).slice(0, sessionsLimit)),
   ])
 
   return {

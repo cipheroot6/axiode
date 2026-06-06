@@ -36,3 +36,43 @@ export function isValidTimezone(tz: string): boolean {
     return false
   }
 }
+
+export function groupSessions<
+  T extends {
+    project: string | null
+    durationSeconds: number
+    startedAt: Date | string | number
+    language?: string | null
+  }
+>(sessions: T[], gapMinutesThreshold = 30): T[] {
+  const grouped: T[] = []
+
+  for (const session of sessions) {
+    let merged = false
+
+    for (let i = grouped.length - 1; i >= 0; i--) {
+      const g = grouped[i]
+      if (g.project === session.project) {
+        const gStart = new Date(g.startedAt).getTime()
+        const sEnd = new Date(session.startedAt).getTime() + session.durationSeconds * 1000
+        const gapMinutes = (gStart - sEnd) / (1000 * 60)
+
+        if (gapMinutes <= gapMinutesThreshold) {
+          g.durationSeconds += session.durationSeconds
+          g.startedAt = session.startedAt
+          if (!g.language && session.language) g.language = session.language
+          merged = true
+        }
+        break
+      }
+    }
+
+    if (!merged) {
+      grouped.push({ ...session })
+    }
+  }
+
+  return grouped.sort(
+    (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+  )
+}

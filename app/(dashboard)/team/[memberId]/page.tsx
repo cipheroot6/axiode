@@ -1,5 +1,7 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect, notFound } from "next/navigation"
+import Link from "next/link"
+import { buttonVariants } from "@/components/ui/button"
 import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
 import { eq, and, inArray } from "drizzle-orm"
@@ -26,11 +28,12 @@ export default async function DevDrilldownPage({
   searchParams,
 }: {
   params: Promise<{ memberId: string }>
-  searchParams: Promise<{ days?: string }>
+  searchParams: Promise<{ days?: string; limit?: string }>
 }) {
   const { memberId } = await params
   const sp = await searchParams
   const days = Math.min(Math.max(parseInt(sp.days ?? "30", 10) || 30, 7), 90)
+  const sessionsLimit = parseInt(sp.limit as string) || 20
 
   const session = await getSession()
   if (!session?.user?.id) redirect("/login")
@@ -43,7 +46,7 @@ export default async function DevDrilldownPage({
   })
   if (!membership) redirect("/dashboard")
 
-  const profile = await getDevProfile(membership.workspaceId, memberId, days)
+  const profile = await getDevProfile(membership.workspaceId, memberId, days, "UTC", sessionsLimit)
   if (!profile) notFound()
 
   const { member, heatmap, languages, projects, recentSessions } = profile
@@ -213,6 +216,18 @@ export default async function DevDrilldownPage({
               )}
             </TableBody>
           </Table>
+
+          {recentSessions.length === sessionsLimit && (
+            <div className="mt-6 flex justify-center">
+              <Link
+                href={`/team/${memberId}?days=${days}&limit=${sessionsLimit + 10}`}
+                scroll={false}
+                className={buttonVariants({ variant: "outline", size: "sm", className: "bg-transparent text-white hover:bg-white/[0.04] border-white/[0.1]" })}
+              >
+                Load More
+              </Link>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
