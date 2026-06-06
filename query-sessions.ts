@@ -3,7 +3,13 @@ import postgres from "postgres";
 import * as dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
-const client = postgres(process.env.DATABASE_URL, { prepare: false });
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  console.error("DATABASE_URL is not set in .env.local");
+  process.exit(1);
+}
+const client = postgres(databaseUrl, { prepare: false });
 const db = drizzle(client);
 
 async function main() {
