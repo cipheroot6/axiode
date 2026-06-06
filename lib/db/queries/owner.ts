@@ -28,42 +28,71 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
 
   const memberIds = members.map((m) => m.userId)
 
-  // 2. Batch: stats per member (1 query instead of N)
-  const statsRows = await db
-    .select({
-      userId: codingSessions.userId,
-      totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      sessionCount: sql<number>`COUNT(*)`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        inArray(codingSessions.userId, memberIds),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
+  // Execute batched queries concurrently
+  const [statsRows, langRows, projectRows, activeRows] = await Promise.all([
+    db
+      .select({
+        userId: codingSessions.userId,
+        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
+        sessionCount: sql<number>`COUNT(*)`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          inArray(codingSessions.userId, memberIds),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(codingSessions.userId)
+      .groupBy(codingSessions.userId),
+
+    db
+      .select({
+        userId: codingSessions.userId,
+        language: codingSessions.language,
+        total: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          inArray(codingSessions.userId, memberIds),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
+      )
+      .groupBy(codingSessions.userId, codingSessions.language)
+      .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`),
+
+    db
+      .select({
+        userId: codingSessions.userId,
+        project: codingSessions.project,
+        total: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          inArray(codingSessions.userId, memberIds),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
+      )
+      .groupBy(codingSessions.userId, codingSessions.project)
+      .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`),
+
+    db
+      .selectDistinct({ userId: codingSessions.userId })
+      .from(codingSessions)
+      .where(
+        and(
+          inArray(codingSessions.userId, memberIds),
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, recentThreshold)
+        )
+      )
+  ])
 
   const statsMap = new Map(statsRows.map((r) => [r.userId, r]))
-
-  // 3. Batch: top language per member using DISTINCT ON (1 query instead of N)
-  const langRows = await db
-    .select({
-      userId: codingSessions.userId,
-      language: codingSessions.language,
-      total: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        inArray(codingSessions.userId, memberIds),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
-      )
-    )
-    .groupBy(codingSessions.userId, codingSessions.language)
-    .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`)
 
   // Pick top language per user from the sorted results
   const langMap = new Map<string, string | null>()
@@ -73,24 +102,6 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
     }
   }
 
-  // 3b. Batch: top project per member (1 query instead of N)
-  const projectRows = await db
-    .select({
-      userId: codingSessions.userId,
-      project: codingSessions.project,
-      total: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        inArray(codingSessions.userId, memberIds),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, since)
-      )
-    )
-    .groupBy(codingSessions.userId, codingSessions.project)
-    .orderBy(codingSessions.userId, sql`SUM(${codingSessions.durationSeconds}) DESC`)
-
   // Pick top project per user from the sorted results
   const projectMap = new Map<string, string | null>()
   for (const row of projectRows) {
@@ -98,18 +109,6 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
       projectMap.set(row.userId, row.project ?? "Untagged")
     }
   }
-
-  // 4. Batch: active in last 24h (1 query instead of N)
-  const activeRows = await db
-    .selectDistinct({ userId: codingSessions.userId })
-    .from(codingSessions)
-    .where(
-      and(
-        inArray(codingSessions.userId, memberIds),
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.startedAt, recentThreshold)
-      )
-    )
 
   const activeSet = new Set(activeRows.map((r) => r.userId))
 
@@ -216,8 +215,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
       .where(
         and(
           eq(codingSessions.userId, userId),
-          eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.durationSeconds, 10)
+          eq(codingSessions.workspaceId, workspaceId)
         )
       )
       .orderBy(desc(codingSessions.startedAt))
@@ -275,47 +273,49 @@ export async function getProjectDetail(workspaceId: string, project: string, day
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
   const projectFilter = project === "untagged" ? null : project
 
-  const devBreakdown = await db
-    .select({
-      userId: codingSessions.userId,
-      name: users.name,
-      image: users.image,
-      totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
-      sessionCount: sql<number>`COUNT(*)`,
-      activeDays: sql<number>`COUNT(DISTINCT ${tzExpr})`,
-      lastActive: sql<string>`MAX(${codingSessions.endedAt})`,
-    })
-    .from(codingSessions)
-    .innerJoin(users, eq(users.id, codingSessions.userId))
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        projectFilter === null
-          ? sql`${codingSessions.project} IS NULL`
-          : eq(codingSessions.project, projectFilter),
-        gte(codingSessions.startedAt, since)
+  const [devBreakdown, dailyHours] = await Promise.all([
+    db
+      .select({
+        userId: codingSessions.userId,
+        name: users.name,
+        image: users.image,
+        totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
+        sessionCount: sql<number>`COUNT(*)`,
+        activeDays: sql<number>`COUNT(DISTINCT ${tzExpr})`,
+        lastActive: sql<string>`MAX(${codingSessions.endedAt})`,
+      })
+      .from(codingSessions)
+      .innerJoin(users, eq(users.id, codingSessions.userId))
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          projectFilter === null
+            ? sql`${codingSessions.project} IS NULL`
+            : eq(codingSessions.project, projectFilter),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(codingSessions.userId, users.name, users.image)
-    .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`)
+      .groupBy(codingSessions.userId, users.name, users.image)
+      .orderBy(sql`SUM(${codingSessions.durationSeconds}) DESC`),
 
-  const dailyHours = await db
-    .select({
-      date: tzExpr,
-      totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
-    })
-    .from(codingSessions)
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId),
-        projectFilter === null
-          ? sql`${codingSessions.project} IS NULL`
-          : eq(codingSessions.project, projectFilter),
-        gte(codingSessions.startedAt, since)
+    db
+      .select({
+        date: tzExpr,
+        totalSeconds: sql<number>`SUM(${codingSessions.durationSeconds})`,
+      })
+      .from(codingSessions)
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          projectFilter === null
+            ? sql`${codingSessions.project} IS NULL`
+            : eq(codingSessions.project, projectFilter),
+          gte(codingSessions.startedAt, since)
+        )
       )
-    )
-    .groupBy(tzExpr)
-    .orderBy(tzExpr)
+      .groupBy(tzExpr)
+      .orderBy(tzExpr)
+  ])
 
   return {
     project: project === "untagged" ? "Untagged" : project,
@@ -351,8 +351,7 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
     .innerJoin(users, eq(users.id, codingSessions.userId))
     .where(
       and(
-        eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.durationSeconds, 10)
+        eq(codingSessions.workspaceId, workspaceId)
       )
     )
     .orderBy(desc(codingSessions.endedAt))

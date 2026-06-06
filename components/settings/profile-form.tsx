@@ -12,7 +12,7 @@ import {
   CardDescription,
 } from "@/components/ui/card"
 import { toast } from "sonner"
-import { updateProfile, uploadAvatar, syncOAuthAvatar } from "@/actions/profile"
+import { updateProfile, getCloudinarySignatureAction, updateAvatarUrl, syncOAuthAvatar } from "@/actions/profile"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Camera, Sparkles, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -92,23 +92,47 @@ export function ProfileForm({ user }: ProfileFormProps) {
     const previewUrl = URL.createObjectURL(file)
     setCurrentAvatar(previewUrl) // Optimistic UI update
 
-    const formData = new FormData()
-    formData.append("file", file)
-
     try {
-      const res = await uploadAvatar(formData)
-      if (res.success) {
-        if (res.data?.imageUrl) {
-          setCurrentAvatar(res.data.imageUrl)
-          toast.success("Profile picture updated successfully!")
-        }
-      } else {
-        setCurrentAvatar(user.image) // Revert on failure
-        toast.error(res.error)
+      // 1. Get presigned upload signature
+      const sigRes = await getCloudinarySignatureAction()
+      if (!sigRes.success || !sigRes.data) {
+        throw new Error(sigRes.error || "Failed to initialize upload.")
       }
-    } catch {
+      
+      const { timestamp, signature, cloudName, apiKey, transformation, folder } = sigRes.data
+      
+      // 2. Upload directly to Cloudinary
+      const uploadData = new FormData()
+      uploadData.append("file", file)
+      uploadData.append("api_key", apiKey)
+      uploadData.append("timestamp", timestamp)
+      uploadData.append("signature", signature)
+      uploadData.append("folder", folder)
+      uploadData.append("transformation", transformation)
+      
+      const cloudinaryRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: "POST",
+        body: uploadData,
+      })
+      
+      if (!cloudinaryRes.ok) {
+        throw new Error("Failed to upload image to Cloudinary.")
+      }
+      
+      const cloudinaryData = await cloudinaryRes.json()
+      
+      // 3. Save the new URL to our database
+      const saveRes = await updateAvatarUrl(cloudinaryData.secure_url)
+      
+      if (saveRes.success && saveRes.data?.imageUrl) {
+        setCurrentAvatar(saveRes.data.imageUrl)
+        toast.success("Profile picture updated successfully!")
+      } else {
+        throw new Error(saveRes.error || "Failed to save avatar URL.")
+      }
+    } catch (err) {
       setCurrentAvatar(user.image) // Revert on failure
-      toast.error("Something went wrong. Please try again.")
+      toast.error(err instanceof Error ? err.message : "Something went wrong. Please try again.")
     } finally {
       setUploading(false)
     }

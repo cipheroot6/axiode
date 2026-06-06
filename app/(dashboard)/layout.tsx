@@ -11,6 +11,7 @@ import type { Role } from "@/types"
 import { headers, cookies } from "next/headers"
 import { VerificationPrompt } from "@/components/settings/VerificationPrompt"
 import { redis } from "@/lib/upstash/redis"
+import { after } from "next/server"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -44,11 +45,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Update active workspace ID in Redis for real-time IDE heartbeat mapping (24h TTL)
   const wsCacheKey = `axiode:user:${session.user.id}:workspaceId`
-  try {
-    await redis.set(wsCacheKey, membership.workspaceId, { ex: 86400 })
-  } catch (err) {
-    console.error("Failed to update active workspace cache in layout:", err)
-  }
+  after(async () => {
+    try {
+      await redis.set(wsCacheKey, membership.workspaceId, { ex: 86400 })
+    } catch (err) {
+      console.error("Failed to update active workspace cache in layout:", err)
+    }
+  })
 
   const [workspace, user, userWorkspaces] = await Promise.all([
     db.query.workspaces.findFirst({

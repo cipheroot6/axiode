@@ -16,6 +16,7 @@ import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError, ForbiddenError, ConflictError } from "@/lib/errors"
 import { createSecureToken, validateSecureToken } from "@/lib/auth/otp"
 import { rateLimitByKey } from "@/lib/rate-limit"
+import { after } from "next/server"
 
 function slugify(text: string): string {
   return text
@@ -198,16 +199,18 @@ export const sendWorkspaceDeleteCode = safeAction(async (workspaceId: string) =>
   })
 
   // Send verification code email
-  await sendEmail({
-    to: email,
-    subject: `Delete Workspace - ${workspace.name}`,
-    html: buildOtpEmailTemplate(
-      "Authorize Workspace Deletion",
-      `You requested to delete the workspace <strong>${workspace.name}</strong>. Use the secure 6-digit verification code below to authorize this deletion.`,
-      code,
-      15,
-      "If you did not request this, your workspace is safe. You can safely ignore this email."
-    ),
+  after(async () => {
+    await sendEmail({
+      to: email,
+      subject: `Delete Workspace - ${workspace.name}`,
+      html: buildOtpEmailTemplate(
+        "Authorize Workspace Deletion",
+        `You requested to delete the workspace <strong>${workspace.name}</strong>. Use the secure 6-digit verification code below to authorize this deletion.`,
+        code,
+        15,
+        "If you did not request this, your workspace is safe. You can safely ignore this email."
+      ),
+    })
   })
 
   return { success: true }

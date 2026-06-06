@@ -1,6 +1,9 @@
-import { auth } from "@/lib/auth/config";
+import NextAuth from "next-auth";
+import { authConfig } from "@/lib/auth/auth.config";
 import { NextResponse } from "next/server";
 import { aj, ajAuth } from "@/lib/arcjet/client";
+
+const { auth } = NextAuth(authConfig);
 
 export const proxy = auth(async (req) => {
   const { pathname } = req.nextUrl;

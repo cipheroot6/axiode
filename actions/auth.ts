@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
-import bcrypt from "bcryptjs"
+import { hashPassword } from "@/lib/auth/password"
 import { safeAction } from "@/lib/safe-action"
 import { ValidationError, ConflictError } from "@/lib/errors"
 import { rateLimitByKey } from "@/lib/rate-limit"
@@ -32,7 +32,7 @@ export const signup = safeAction(async (formData: FormData) => {
   }
 
   // Hash password unconditionally first to prevent timing oracle side-channel attacks
-  const hashedPassword = await bcrypt.hash(password, 12)
+  const hashedPassword = await hashPassword(password)
 
   // Check if user already exists
   const [existing] = await db

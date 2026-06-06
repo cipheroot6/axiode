@@ -2,20 +2,19 @@ import NextAuth from "next-auth"
 import type { Session } from "next-auth"
 import type { JWT } from "next-auth/jwt"
 
-import Google from "next-auth/providers/google"
-import GitHub from "next-auth/providers/github"
+import { authConfig } from "./auth.config"
 import Credentials from "next-auth/providers/credentials"
-import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
 import { users, accounts, sessions, verificationTokens, workspaceMembers } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
-import bcrypt from "bcryptjs"
+import { comparePassword } from "@/lib/auth/password"
 import { encrypt } from "./token-encryption"
 import { redis } from "@/lib/upstash/redis"
 import * as Sentry from "@sentry/nextjs"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  ...authConfig,
   adapter: EncryptedDrizzleAdapter(db, {
     usersTable: users,
     accountsTable: accounts,
@@ -25,18 +24,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   secret: process.env.AUTH_SECRET,
   providers: [
-    BrevoProvider(),
-
-    Google({
-      clientId: process.env.GOOGLE_CLIENT_ID || process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || process.env.AUTH_GOOGLE_SECRET,
-      allowDangerousEmailAccountLinking: true,
-    }),
-    GitHub({
-      clientId: process.env.GITHUB_CLIENT_ID || process.env.AUTH_GITHUB_ID,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || process.env.AUTH_GITHUB_SECRET,
-      allowDangerousEmailAccountLinking: true,
-    }),
+    ...authConfig.providers,
     Credentials({
       name: "credentials",
       credentials: {
@@ -57,7 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!user || !user.password) return null
 
-        const isValid = await bcrypt.compare(password, user.password)
+        const isValid = await comparePassword(password, user.password)
         if (!isValid) return null
 
         return {
@@ -231,9 +219,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           .where(eq(users.id, user.id))
       }
     },
-  },
-  pages: {
-    signIn: "/login",
-    error: "/login",
   },
 })

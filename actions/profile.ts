@@ -5,14 +5,16 @@ import { users, workspaceMembers } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
 import { getSession } from "@/lib/auth/helpers"
 import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
 import { safeAction } from "@/lib/safe-action"
 import { AuthError, ValidationError } from "@/lib/errors"
 import { sendEmail } from "@/lib/email/client"
 import { buildOtpEmailTemplate, buildLinkEmailTemplate } from "@/lib/email/templates"
 import { createSecureToken, validateSecureToken } from "@/lib/auth/otp"
 import { rateLimitByKey } from "@/lib/rate-limit"
-import { uploadToCloudinary } from "@/lib/cloudinary"
-import bcrypt from "bcryptjs"
+import { generateCloudinarySignature } from "@/lib/cloudinary"
+import { hashPassword, comparePassword } from "@/lib/auth/password"
+import { after } from "next/server"
 
 
 export const updateProfile = safeAction(async (formData: FormData) => {
@@ -74,6 +76,11 @@ export const deleteAccount = safeAction(async () => {
 
   // Delete user record. All referencing tables will cascade delete automatically!
   await db.delete(users).where(eq(users.id, userId))
+
+  // Explicitly destroy the server-side session cookies to prevent zombie sessions
+  const cookieStore = await cookies()
+  cookieStore.delete("authjs.session-token")
+  cookieStore.delete("__Secure-authjs.session-token")
 })
 
 export const sendVerificationEmailAction = safeAction(async () => {
@@ -83,6 +90,10 @@ export const sendVerificationEmailAction = safeAction(async () => {
   }
 
   const email = session.user.email
+  
+  // SEC-15: Rate limit verification email sending to at most 5 attempts per hour per user
+  await rateLimitByKey(`email:verify:send:${session.user.id}`, 5, 3600)
+
   // Generate cryptographically secure email verification hex token (24-hour expiration)
   const token = await createSecureToken(email, "email-verify", {
     isNumeric: false,
@@ -92,50 +103,52 @@ export const sendVerificationEmailAction = safeAction(async () => {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
   const verifyLink = `${appUrl}/verify-email?token=${token}&email=${encodeURIComponent(email)}`
 
-  await sendEmail({
-    to: email,
-    subject: "Verify your email - Axiode",
-    html: buildLinkEmailTemplate(
-      "Verify your Axiode email address",
-      "Please click the button below to confirm your email address and verify your workspace administrative access.",
-      "Verify Email Address",
-      verifyLink
-    ),
+  after(async () => {
+    await sendEmail({
+      to: email,
+      subject: "Verify your email - Axiode",
+      html: buildLinkEmailTemplate(
+        "Verify your Axiode email address",
+        "Please click the button below to confirm your email address and verify your workspace administrative access.",
+        "Verify Email Address",
+        verifyLink
+      ),
+    })
   })
 })
 
-export const uploadAvatar = safeAction(async (formData: FormData) => {
+export const getCloudinarySignatureAction = safeAction(async () => {
   const session = await getSession()
   if (!session?.user?.id) {
     throw new AuthError("Not authenticated.")
   }
 
-  const file = formData.get("file") as File | null
-  if (!file || file.size === 0) {
-    throw new ValidationError("No file provided.")
-  }
-
-  if (!file.type.startsWith("image/")) {
-    throw new ValidationError("File must be an image.")
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    throw new ValidationError("Image must be smaller than 5MB.")
-  }
-
   try {
-    const imageUrl = await uploadToCloudinary(file)
-    await db
-      .update(users)
-      .set({ image: imageUrl })
-      .where(eq(users.id, session.user.id))
-
-    revalidatePath("/settings")
-    return { imageUrl }
+    const signatureData = await generateCloudinarySignature("axiode-profiles")
+    return signatureData
   } catch (error) {
-    console.error("Cloudinary upload action failed:", error)
-    throw new ValidationError(error instanceof Error ? error.message : "Failed to upload avatar.")
+    console.error("Failed to generate signature:", error)
+    throw new ValidationError("Failed to initialize secure upload.")
   }
+})
+
+export const updateAvatarUrl = safeAction(async (imageUrl: string) => {
+  const session = await getSession()
+  if (!session?.user?.id) {
+    throw new AuthError("Not authenticated.")
+  }
+
+  if (!imageUrl || !imageUrl.startsWith("https://res.cloudinary.com/")) {
+    throw new ValidationError("Invalid image URL provided.")
+  }
+
+  await db
+    .update(users)
+    .set({ image: imageUrl })
+    .where(eq(users.id, session.user.id))
+
+  revalidatePath("/settings")
+  return { imageUrl }
 })
 
 export const syncOAuthAvatar = safeAction(async () => {
@@ -188,16 +201,18 @@ export const sendPasswordSetupVerificationCode = safeAction(async () => {
   // Generate a cryptographically secure numeric OTP using our secure token manager
   const code = await createSecureToken(email, "email-verify", { isNumeric: true, expiresInMinutes: 15 })
 
-  await sendEmail({
-    to: email,
-    subject: "Axiode Security - Password Setup Verification Code",
-    html: buildOtpEmailTemplate(
-      "Verify your identity to set a password",
-      "Someone requested to set a credentials password for your Axiode account. Use the secure 6-digit verification code below to authorize this request.",
-      code,
-      15,
-      "If you did not request this, you can safely ignore this email."
-    ),
+  after(async () => {
+    await sendEmail({
+      to: email,
+      subject: "Axiode Security - Password Setup Verification Code",
+      html: buildOtpEmailTemplate(
+        "Verify your identity to set a password",
+        "Someone requested to set a credentials password for your Axiode account. Use the secure 6-digit verification code below to authorize this request.",
+        code,
+        15,
+        "If you did not request this, you can safely ignore this email."
+      ),
+    })
   })
 })
 
@@ -224,6 +239,9 @@ export const changePassword = safeAction(async (formData: FormData) => {
     throw new ValidationError("New passwords do not match.")
   }
 
+  // SEC-06: Rate limit password change attempts to at most 10 per hour per user
+  await rateLimitByKey(`password:change:${session.user.id}`, 10, 3600)
+
   // Get current user email and password hash from db
   const [dbUser] = await db
     .select({
@@ -243,7 +261,7 @@ export const changePassword = safeAction(async (formData: FormData) => {
     if (!currentPassword) {
       throw new ValidationError("Current password is required.")
     }
-    const isValid = await bcrypt.compare(currentPassword, dbUser.password)
+    const isValid = await comparePassword(currentPassword, dbUser.password)
     if (!isValid) {
       throw new ValidationError("Incorrect current password.")
     }
@@ -253,17 +271,14 @@ export const changePassword = safeAction(async (formData: FormData) => {
       throw new ValidationError("Identity verification code is required.")
     }
 
-    // SEC-06: Rate limit OTP verification attempts to at most 10 per hour per user
-    await rateLimitByKey(`otp:verify:${session.user.id}`, 10, 3600)
-
     const verification = await validateSecureToken(dbUser.email, verificationCode, "email-verify")
     if (!verification.success) {
       throw new ValidationError(verification.error || "Invalid or expired verification code.")
     }
   }
 
-  // Hash the new password using bcrypt
-  const hashedPassword = await bcrypt.hash(newPassword, 12)
+  // Hash the new password using scrypt
+  const hashedPassword = await hashPassword(newPassword)
 
   // Update in DB
   await db

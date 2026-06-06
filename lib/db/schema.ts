@@ -177,6 +177,9 @@ export const codingSessions = pgTable("coding_sessions", {
   index("coding_sessions_user_source_ended_idx").on(table.userId, table.source, table.endedAt),
   index("coding_sessions_workspace_ended_idx").on(table.workspaceId, table.endedAt),
   index("coding_sessions_user_source_project_ended_idx").on(table.userId, table.source, table.project, table.endedAt),
+  index("coding_sessions_workspace_project_started_idx").on(table.workspaceId, table.project, table.startedAt),
+  index("coding_sessions_workspace_language_started_idx").on(table.workspaceId, table.language, table.startedAt),
+  index("coding_sessions_workspace_agent_started_idx").on(table.workspaceId, table.agent, table.startedAt),
 ])
 
 
