@@ -28,13 +28,14 @@ export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name"),
   email: text("email").notNull().unique(),
-  emailVerified: timestamp("email_verified"),
+  emailVerified: timestamp("email_verified", { withTimezone: true, mode: 'date' }),
   password: text("password"), // null for OAuth-only users
   image: text("image"),
   oauthImage: text("oauth_image"),
   apiKey: text("api_key").unique(),
-  apiKeyLastUsedAt: timestamp("api_key_last_used_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  apiKeyLastUsedAt: timestamp("api_key_last_used_at", { withTimezone: true, mode: 'date' }),
+  timezone: text("timezone").default("UTC").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
 })
 
 export const accounts = pgTable(
@@ -66,7 +67,7 @@ export const sessions = pgTable("sessions", {
   userId: uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  expires: timestamp("expires").notNull(),
+  expires: timestamp("expires", { withTimezone: true, mode: 'date' }).notNull(),
 })
 
 export const verificationTokens = pgTable(
@@ -75,7 +76,7 @@ export const verificationTokens = pgTable(
     identifier: text("identifier").notNull(),
     token: text("token").notNull(),
     purpose: text("purpose").default("email-verify").notNull(),
-    expires: timestamp("expires").notNull(),
+    expires: timestamp("expires", { withTimezone: true, mode: 'date' }).notNull(),
   },
   (vt) => [primaryKey({ columns: [vt.identifier, vt.token, vt.purpose] })]
 )
@@ -90,12 +91,12 @@ export const workspaces = pgTable("workspaces", {
   lsSubscriptionId: text("ls_subscription_id"),
   lsSubscriptionItemId: text("ls_subscription_item_id"),
   subscriptionStatus: subscriptionStatusEnum("subscription_status"),
-  trialEndsAt: timestamp("trial_ends_at"), // now+7d on signup
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true, mode: 'date' }), // now+7d on signup
   ssoProvider: text("sso_provider"),
   ssoConfig: text("sso_config"),
   inviteToken: text("invite_token").notNull().unique(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
 })
 
 export const workspaceMembers = pgTable(
@@ -109,7 +110,7 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: roleEnum("role").default("developer").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("workspace_members_workspace_user_idx").on(
@@ -129,8 +130,8 @@ export const workspaceInvites = pgTable(
     email: text("email").notNull(),
     token: text("token").notNull().unique(),
     role: roleEnum("role").default("developer").notNull(),
-    expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'date' }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   },
   (table) => [
     index("workspace_invites_workspace_email_idx").on(
@@ -154,8 +155,8 @@ export const codingSessions = pgTable("coding_sessions", {
   durationSeconds: integer("duration_seconds").notNull(),
   source: sourceEnum("source").default("manual").notNull(),
   notes: text("notes"),
-  startedAt: timestamp("started_at").notNull(),
-  endedAt: timestamp("ended_at").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true, mode: 'date' }).notNull(),
+  endedAt: timestamp("ended_at", { withTimezone: true, mode: 'date' }).notNull(),
   // valid values: "coding" | "debugging" | "building" | "ai coding" | "code reviewing"
   category: text("category"),
   aiLineChanges: integer("ai_line_changes"),

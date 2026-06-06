@@ -16,6 +16,13 @@ import { updateProfile, uploadAvatar, syncOAuthAvatar } from "@/actions/profile"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Camera, Sparkles, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 interface ProfileFormProps {
   user: {
@@ -23,6 +30,7 @@ interface ProfileFormProps {
     email: string
     image: string | null
     oauthImage: string | null
+    timezone: string
   }
 }
 
@@ -32,6 +40,8 @@ export function ProfileForm({ user }: ProfileFormProps) {
   const [syncing, setSyncing] = useState(false)
   const [currentAvatar, setCurrentAvatar] = useState<string | null>(user.image)
   const [isDragging, setIsDragging] = useState(false)
+  const [timezone, setTimezone] = useState(user.timezone)
+  const timezones = Intl.supportedValuesOf("timeZone")
 
   async function handleSubmit(formData: FormData) {
     setLoading(true)
@@ -233,6 +243,25 @@ export function ProfileForm({ user }: ProfileFormProps) {
             />
             <p className="text-xs text-muted-foreground">
               Email cannot be changed.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="timezone">Timezone</Label>
+            <input type="hidden" name="timezone" value={timezone} />
+            <Select value={timezone} onValueChange={setTimezone}>
+              <SelectTrigger id="timezone">
+                <SelectValue placeholder="Select timezone" />
+              </SelectTrigger>
+              <SelectContent>
+                {timezones.map((tz) => (
+                  <SelectItem key={tz} value={tz}>
+                    {tz}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Used for tracking off-hours coding and resetting your daily streak.
             </p>
           </div>
           <Button type="submit" disabled={loading}>
