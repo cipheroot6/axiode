@@ -217,7 +217,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
         and(
           eq(codingSessions.userId, userId),
           eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.durationSeconds, 60)
+          gte(codingSessions.durationSeconds, 10)
         )
       )
       .orderBy(desc(codingSessions.startedAt))
@@ -351,7 +351,7 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
     .where(
       and(
         eq(codingSessions.workspaceId, workspaceId),
-        gte(codingSessions.durationSeconds, 60)
+        gte(codingSessions.durationSeconds, 10)
       )
     )
     .orderBy(desc(codingSessions.endedAt))

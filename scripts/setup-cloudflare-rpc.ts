@@ -23,6 +23,7 @@ CREATE OR REPLACE FUNCTION log_heartbeats_batch(
 DECLARE
   latest_session_id UUID;
   latest_ended_at TIMESTAMP;
+  latest_project TEXT;
   v_workspace_id UUID;
   hb_time TIMESTAMP;
   duration_diff INT;
@@ -72,24 +73,29 @@ BEGIN
     -- Convert Unix timestamp (seconds) to TIMESTAMP
     hb_time := to_timestamp(p_time);
 
-    -- 1. Find the most recent session for this user and project
-    IF p_project IS NULL THEN
-      SELECT id, ended_at INTO latest_session_id, latest_ended_at
+    -- AI Artifact Sanitization
+    IF p_entity LIKE '%/.gemini/%' OR p_entity LIKE '%/.cline/%' OR p_entity LIKE '%/.roo/%' OR p_entity LIKE '%/.aider/%' OR p_entity LIKE '%/.cursor/tutor/%' OR p_entity LIKE '%/.openhands/%' OR p_entity LIKE '%/.claude/%' THEN
+      SELECT project INTO p_project
       FROM coding_sessions
       WHERE user_id = p_user_id 
-        AND source = 'ide'
-        AND project IS NULL
+        AND source = 'ide' 
+        AND project IS NOT NULL 
+        AND project NOT IN ('antigravity', 'brain', 'cline', 'roo', 'aider', 'tutor', 'openhands', 'claude', '.gemini', '.cline', '.roo', '.aider', '.cursor', '.openhands', '.claude')
       ORDER BY ended_at DESC
       LIMIT 1;
-    ELSE
-      SELECT id, ended_at INTO latest_session_id, latest_ended_at
-      FROM coding_sessions
-      WHERE user_id = p_user_id 
-        AND source = 'ide'
-        AND project = p_project
-      ORDER BY ended_at DESC
-      LIMIT 1;
+      
+      IF p_project IS NULL THEN
+        p_project := 'Unknown Project';
+      END IF;
     END IF;
+
+    -- 1. Find the ABSOLUTE most recent session for this user
+    SELECT id, ended_at, project INTO latest_session_id, latest_ended_at, latest_project
+    FROM coding_sessions
+    WHERE user_id = p_user_id 
+      AND source = 'ide'
+    ORDER BY ended_at DESC
+    LIMIT 1;
 
     -- Calculate difference in seconds
     IF latest_ended_at IS NOT NULL THEN
@@ -98,27 +104,68 @@ BEGIN
       duration_diff := NULL;
     END IF;
 
-    -- 2. If a session exists and the heartbeat is within 15 minutes (900 seconds) of the end of the last session, extend it
+    -- 2. Check if we should merge the gap (gap < 900)
     IF latest_session_id IS NOT NULL AND duration_diff >= 0 AND duration_diff < 900 THEN
-      UPDATE coding_sessions
-      SET 
-        duration_seconds = duration_seconds + duration_diff,
-        ended_at = hb_time,
-        language = COALESCE(p_language, language),
-        category = COALESCE(p_category, category),
-        ai_line_changes = COALESCE(ai_line_changes, 0) + COALESCE(p_ai_line_changes, 0),
-        human_line_changes = COALESCE(human_line_changes, 0) + COALESCE(p_human_line_changes, 0),
-        agent = COALESCE(p_agent, agent),
-        entity = COALESCE(p_entity, entity),
-        entity_type = COALESCE(p_entity_type, entity_type),
-        is_write = COALESCE(p_is_write, is_write),
-        line_no = COALESCE(p_line_no, line_no),
-        cursor_pos = COALESCE(p_cursor_pos, cursor_pos),
-        lines_in_file = COALESCE(p_lines_in_file, lines_in_file),
-        plugin = COALESCE(p_plugin, plugin)
-      WHERE id = latest_session_id;
+      
+      IF COALESCE(p_project, '') = COALESCE(latest_project, '') THEN
+        -- Same project: Just add duration_diff. The 120s tail naturally slides to this new heartbeat.
+        UPDATE coding_sessions
+        SET 
+          duration_seconds = duration_seconds + duration_diff,
+          ended_at = hb_time,
+          language = COALESCE(p_language, language),
+          category = COALESCE(p_category, category),
+          ai_line_changes = COALESCE(ai_line_changes, 0) + COALESCE(p_ai_line_changes, 0),
+          human_line_changes = COALESCE(human_line_changes, 0) + COALESCE(p_human_line_changes, 0),
+          agent = COALESCE(p_agent, agent),
+          entity = COALESCE(p_entity, entity),
+          entity_type = COALESCE(p_entity_type, entity_type),
+          is_write = COALESCE(p_is_write, is_write),
+          line_no = COALESCE(p_line_no, line_no),
+          cursor_pos = COALESCE(p_cursor_pos, cursor_pos),
+          lines_in_file = COALESCE(p_lines_in_file, lines_in_file),
+          plugin = COALESCE(p_plugin, plugin)
+        WHERE id = latest_session_id;
+
+      ELSE
+        -- Different project! 
+        -- Give the gap to the OLD project, but REMOVE its 120s tail, because the tail belongs to the end of the timeline!
+        UPDATE coding_sessions
+        SET 
+          duration_seconds = GREATEST(duration_seconds - 120 + duration_diff, 0),
+          ended_at = hb_time
+        WHERE id = latest_session_id;
+
+        -- Create a new session for the NEW project, with the 120s tail attached.
+        INSERT INTO coding_sessions (
+          user_id, workspace_id, project, language, duration_seconds, 
+          started_at, ended_at, source, category, ai_line_changes, human_line_changes, 
+          agent, entity, entity_type, is_write, line_no, cursor_pos, lines_in_file, plugin
+        )
+        VALUES (
+          p_user_id, 
+          v_workspace_id,
+          p_project, 
+          p_language, 
+          120, -- 2 minutes padding for the new session
+          hb_time, 
+          hb_time,
+          'ide',
+          p_category,
+          p_ai_line_changes,
+          p_human_line_changes,
+          p_agent,
+          p_entity,
+          p_entity_type,
+          COALESCE(p_is_write, false),
+          p_line_no,
+          p_cursor_pos,
+          p_lines_in_file,
+          p_plugin
+        );
+      END IF;
     
-    -- 3. Otherwise (gap is too large, or brand new project, or out of order), create a new granular session
+    -- 3. Otherwise (gap >= 900 or first heartbeat ever or out of order), create a new granular session
     ELSE
       INSERT INTO coding_sessions (
         user_id, workspace_id, project, language, duration_seconds, 
@@ -130,7 +177,7 @@ BEGIN
         v_workspace_id,
         p_project, 
         p_language, 
-        0, -- Starts at 0, next heartbeat adds to it
+        120, -- 2 minutes generous padding!
         hb_time, 
         hb_time,
         'ide',
@@ -155,6 +202,33 @@ $$ LANGUAGE plpgsql;
   try {
     await db.execute(sql);
     console.log("Successfully created log_heartbeats_batch RPC function!");
+
+    console.log("Setting up Supabase RPC get_daily_coding_stats...");
+    const statsSql = `
+CREATE OR REPLACE FUNCTION get_daily_coding_stats(
+  p_user_id UUID,
+  p_start_of_day TIMESTAMPTZ,
+  p_start_of_tomorrow TIMESTAMPTZ
+) RETURNS TABLE (
+  category TEXT,
+  total_seconds BIGINT
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT 
+    COALESCE(cs.category, 'coding') as category,
+    COALESCE(SUM(cs.duration_seconds), 0)::BIGINT as total_seconds
+  FROM coding_sessions cs
+  WHERE cs.user_id = p_user_id
+    AND cs.source = 'ide'
+    AND cs.started_at >= p_start_of_day
+    AND cs.started_at < p_start_of_tomorrow
+  GROUP BY COALESCE(cs.category, 'coding');
+END;
+$$ LANGUAGE plpgsql;
+    `;
+    await db.execute(statsSql);
+    console.log("Successfully created get_daily_coding_stats RPC function!");
   } catch (err) {
     console.error("Error creating RPC:", err);
   } finally {

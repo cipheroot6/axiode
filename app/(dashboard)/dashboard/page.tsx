@@ -43,7 +43,7 @@ export default async function DashboardPage() {
       db.query.codingSessions.findMany({
         where: and(
           eq(codingSessions.userId, userId),
-          gte(codingSessions.durationSeconds, 60)
+          gte(codingSessions.durationSeconds, 10)
         ),
         orderBy: [desc(codingSessions.startedAt)],
         limit: 10,
