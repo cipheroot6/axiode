@@ -34,7 +34,6 @@ export const users = pgTable("users", {
   oauthImage: text("oauth_image"),
   apiKey: text("api_key").unique(),
   apiKeyLastUsedAt: timestamp("api_key_last_used_at", { withTimezone: true, mode: 'date' }),
-  timezone: text("timezone").default("UTC").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
 })
 

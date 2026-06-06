@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ActivityHeatmap, ActivityLineChart, LanguagePieChart, ProjectBarChart } from "@/components/charts"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { cookies } from "next/headers"
 
 function getInitials(name: string | null): string {
   if (!name) return "?"
@@ -46,7 +47,10 @@ export default async function DevDrilldownPage({
   })
   if (!membership) redirect("/dashboard")
 
-  const profile = await getDevProfile(membership.workspaceId, memberId, days, "UTC", sessionsLimit)
+  const cookieStore = await cookies()
+  const timezone = cookieStore.get("x-timezone")?.value || "UTC"
+
+  const profile = await getDevProfile(membership.workspaceId, memberId, days, timezone, sessionsLimit)
   if (!profile) notFound()
 
   const { member, heatmap, languages, projects, recentSessions } = profile

@@ -7,7 +7,7 @@ import { getBillingInsights } from "@/lib/db/queries/owner"
 import { formatDuration } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BillingInsightsDashboard } from "@/components/owner/BillingInsightsDashboard"
-import { headers } from "next/headers"
+import { cookies } from "next/headers"
 
 const DEMO_WORKSPACE_SLUGS = new Set([
   "foxlight-studio",
@@ -27,7 +27,7 @@ export default async function InsightsPage() {
   })
   if (!membership) redirect("/dashboard")
 
-  const headersList = await headers()
+  const cookieStore = await cookies()
   const [workspace] = await db
     .select({ slug: workspaces.slug })
     .from(workspaces)
@@ -35,7 +35,7 @@ export default async function InsightsPage() {
     .limit(1)
   const isDemo = workspace && DEMO_WORKSPACE_SLUGS.has(workspace.slug)
   // Force America/New_York for demo workspaces — seed data is designed for US East Coast hours
-  const timezone = isDemo ? "America/New_York" : headersList.get("x-vercel-ip-timezone") || "America/New_York"
+  const timezone = isDemo ? "America/New_York" : cookieStore.get("x-timezone")?.value || "America/New_York"
   const insights = await getBillingInsights(membership.workspaceId, timezone)
 
   const totalHighRiskSeconds = insights.totalHighRiskSeconds

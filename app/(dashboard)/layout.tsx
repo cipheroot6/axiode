@@ -12,6 +12,7 @@ import { headers, cookies } from "next/headers"
 import { VerificationPrompt } from "@/components/settings/VerificationPrompt"
 import { redis } from "@/lib/upstash/redis"
 import { after } from "next/server"
+import { TimezoneProvider } from "@/components/providers/timezone-provider"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -72,8 +73,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ])
 
   if (workspace && isTrialExpired(workspace.trialEndsAt, workspace.subscriptionStatus)) {
-    const headersList = await headers()
-    const timezone = headersList.get("x-vercel-ip-timezone") || "UTC"
+    const timezone = cookieStore.get("x-timezone")?.value || "UTC"
     const insights = await getTrialInsights(workspace.id, timezone)
     return <LockoutScreen workspaceId={workspace.id} insights={insights} />
   }
@@ -91,6 +91,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       workspaces={userWorkspaces}
       activeWorkspace={workspace ? { id: workspace.id, name: workspace.name, slug: workspace.slug } : undefined}
     >
+      <TimezoneProvider />
       {children}
       <VerificationPrompt emailVerified={emailVerified} role={membership.role} />
     </DashboardShell>

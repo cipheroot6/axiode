@@ -24,7 +24,6 @@ export const updateProfile = safeAction(async (formData: FormData) => {
   }
 
   const name = (formData.get("name") as string)?.trim()
-  const timezone = (formData.get("timezone") as string)?.trim()
 
   if (!name) {
     throw new ValidationError("Name is required.")
@@ -34,19 +33,10 @@ export const updateProfile = safeAction(async (formData: FormData) => {
     throw new ValidationError("Name must be 100 characters or less.")
   }
 
-  if (timezone) {
-    const supportedTimezones = Intl.supportedValuesOf("timeZone")
-    if (!supportedTimezones.includes(timezone)) {
-      throw new ValidationError("Invalid timezone provided.")
-    }
-  }
 
   await db
     .update(users)
-    .set({ 
-      name,
-      ...(timezone ? { timezone } : {})
-    })
+    .set({ name })
     .where(eq(users.id, session.user.id))
 
   revalidatePath("/settings")
