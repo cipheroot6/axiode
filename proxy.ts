@@ -5,7 +5,7 @@ import { aj, ajAuth } from "@/lib/arcjet/client";
 
 const { auth } = NextAuth(authConfig);
 
-export default auth(async (req) => {
+export const proxy = auth(async (req) => {
   const { pathname } = req.nextUrl;
 
   const isAuthPageRoute =
