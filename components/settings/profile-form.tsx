@@ -92,8 +92,11 @@ export function ProfileForm({ user }: ProfileFormProps) {
     try {
       // 1. Get presigned upload signature
       const sigRes = await getCloudinarySignatureAction()
-      if (!sigRes.success || !sigRes.data) {
+      if (!sigRes.success) {
         throw new Error(sigRes.error || "Failed to initialize upload.")
+      }
+      if (!sigRes.data) {
+        throw new Error("Failed to initialize upload.")
       }
       
       const { timestamp, signature, cloudName, apiKey, transformation, folder } = sigRes.data
@@ -121,12 +124,14 @@ export function ProfileForm({ user }: ProfileFormProps) {
       // 3. Save the new URL to our database
       const saveRes = await updateAvatarUrl(cloudinaryData.secure_url)
       
-      if (saveRes.success && saveRes.data?.imageUrl) {
-        setCurrentAvatar(saveRes.data.imageUrl)
-        toast.success("Profile picture updated successfully!")
-      } else {
+      if (!saveRes.success) {
         throw new Error(saveRes.error || "Failed to save avatar URL.")
       }
+      if (!saveRes.data?.imageUrl) {
+        throw new Error("Failed to save avatar URL.")
+      }
+      setCurrentAvatar(saveRes.data.imageUrl)
+      toast.success("Profile picture updated successfully!")
     } catch (err) {
       setCurrentAvatar(user.image) // Revert on failure
       toast.error(err instanceof Error ? err.message : "Something went wrong. Please try again.")

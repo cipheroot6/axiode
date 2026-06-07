@@ -28,7 +28,6 @@ export default async function SettingsPage() {
         password: users.password,
         apiKey: users.apiKey,
         apiKeyLastUsedAt: users.apiKeyLastUsedAt,
-        timezone: users.timezone,
       })
       .from(users)
       .where(eq(users.id, userId))
@@ -45,7 +44,6 @@ export default async function SettingsPage() {
     email: session.user.email ?? "",
     image: session.user.image ?? null,
     oauthImage: null,
-    timezone: "UTC",
   }
 
   if (!membership) redirect("/onboarding")
