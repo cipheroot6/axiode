@@ -139,7 +139,7 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
 export async function getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC", sessionsLimit: number = 20) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
-  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
 
   const [member] = await db
     .select({
@@ -270,7 +270,7 @@ export async function getProjectSummaries(workspaceId: string, days: number) {
 export async function getProjectDetail(workspaceId: string, project: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
-  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
   const projectFilter = project === "untagged" ? null : project
 
   const [devBreakdown, dailyHours] = await Promise.all([
@@ -330,10 +330,16 @@ export async function getProjectDetail(workspaceId: string, project: string, day
 
 // ─── Activity Feed ───────────────────────────────────────────────────────────
 
-// Most recent sessions across the whole team — refreshed on a polling interval
-// "Live" feel is simulated via 30-second client-side polling, not websockets
-// Heartbeat rows (source=ide) update every 2 minutes so this stays fresh
-export async function getActivityFeed(workspaceId: string, limit = 50) {
+// Most recent sessions across the whole team
+// Most recent sessions across the whole team
+export async function getActivityFeed(
+  workspaceId: string, 
+  limit = 50, 
+  filter: "all" | "high-risk" = "all", 
+  timezone: string = "UTC"
+) {
+  const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+
   const rows = await db
     .select({
       id: codingSessions.id,
@@ -354,18 +360,44 @@ export async function getActivityFeed(workspaceId: string, limit = 50) {
         eq(codingSessions.workspaceId, workspaceId)
       )
     )
-    .orderBy(desc(codingSessions.endedAt))
-    .limit(limit)
+    .orderBy(desc(codingSessions.startedAt))
+    .limit(limit * 10)
 
-  // Flag sessions that ended within the last 15 minutes as "live"
-  // These are IDE heartbeat sessions still being extended
-  const liveThreshold = subMinutes(new Date(), 15)
+  let grouped = groupSessions(rows)
 
-  return rows.map((r) => ({
+  if (filter === "high-risk") {
+    const MICRO_THRESHOLD = 15 * 60
+
+    const isOffHours = (d: Date) => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", { 
+          timeZone: safeTimezone, 
+          hour: 'numeric', 
+          hourCycle: 'h23', 
+          weekday: 'short' 
+        }).formatToParts(d)
+        const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
+        const weekday = parts.find(p => p.type === 'weekday')?.value
+        return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
+      } catch { 
+        return false 
+      }
+    }
+
+    grouped = grouped.filter(session => {
+      const start = new Date(session.startedAt)
+      const duration = session.durationSeconds
+      const isMicro = duration < MICRO_THRESHOLD
+      const isOff = isOffHours(start)
+      return isMicro || isOff
+    })
+  }
+
+  return grouped.slice(0, limit).map((r) => ({
     ...r,
     project: r.project ?? "Untagged",
     language: r.language ?? "Unknown",
-    isLive: r.source === "ide" && new Date(r.endedAt) > liveThreshold,
+    isLive: false,
   }))
 }
 
@@ -416,7 +448,7 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
           (started_at + (duration_seconds || ' seconds')::interval) as ended_at,
           duration_seconds
         FROM coding_sessions
-        WHERE workspace_id = ${workspaceId} AND started_at >= ${since}
+        WHERE workspace_id = ${workspaceId} AND started_at >= ${since.toISOString()}
       ),
       max_ends AS (
         SELECT 

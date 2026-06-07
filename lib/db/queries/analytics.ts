@@ -7,7 +7,7 @@ import { isValidTimezone } from "@/lib/utils"
 export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC"): Promise<{ date: string; totalSeconds: number }[]> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
-  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
 
   const sessions = await db
     .select({
@@ -49,7 +49,7 @@ export async function getLanguageBreakdown(userId: string, days: number) {
 
 export async function getCodingStreak(userId: string, timezone: string = "UTC"): Promise<number> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
-  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
 
   const sessions = await db
     .select({ date: tzExpr })
@@ -217,7 +217,7 @@ export async function getAICodingStats(userId: string, days: number) {
 export async function getAITrend(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
-  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE '${safeTimezone}')`)
 
   const rows = await db
     .select({
@@ -272,7 +272,7 @@ export async function getAgentBreakdown(userId: string, days: number) {
 export async function getEditorActivity(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
-  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE 'UTC' AT TIME ZONE '${safeTimezone}')`)
+  const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE '${safeTimezone}')`)
 
   const [pluginBreakdown, entityTypeBreakdown, writeRatio] = await Promise.all([
     db
@@ -355,9 +355,9 @@ export async function getOffHoursWork(workspaceId: string, timezone: string = "U
       and(
         eq(codingSessions.workspaceId, workspaceId),
         sql`(
-          EXTRACT(DOW FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
-          OR EXTRACT(HOUR FROM started_at AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
+          EXTRACT(DOW FROM started_at AT TIME ZONE ${safeTimezone}) IN (0, 6)
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE ${safeTimezone}) < 9
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE ${safeTimezone}) >= 17
         )`
       )
     )

@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect, notFound } from "next/navigation"
+import { cookies } from "next/headers"
 import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
 import { eq, and, inArray } from "drizzle-orm"
@@ -34,7 +35,10 @@ export default async function ProjectDetailPage({
   })
   if (!membership) redirect("/dashboard")
 
-  const detail = await getProjectDetail(membership.workspaceId, project, days)
+  const cookieStore = await cookies()
+  const timezone = cookieStore.get("x-timezone")?.value || "UTC"
+
+  const detail = await getProjectDetail(membership.workspaceId, project, days, timezone)
   if (!detail) notFound()
 
   const totalSeconds = detail.devBreakdown.reduce((sum, d) => sum + d.totalSeconds, 0)

@@ -52,7 +52,12 @@ export function groupSessions<
 
     for (let i = grouped.length - 1; i >= 0; i--) {
       const g = grouped[i]
-      if (g.project === session.project) {
+      const sameProject = g.project === session.project
+      const sameUser = ('userId' in g && 'userId' in session) 
+        ? g.userId === session.userId 
+        : true
+
+      if (sameProject && sameUser) {
         const gStart = new Date(g.startedAt).getTime()
         const sEnd = new Date(session.startedAt).getTime() + session.durationSeconds * 1000
         const gapMinutes = (gStart - sEnd) / (1000 * 60)

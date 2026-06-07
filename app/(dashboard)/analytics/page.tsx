@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
+import { cookies } from "next/headers"
 import { db } from "@/lib/db"
 import { workspaceMembers } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
@@ -27,13 +28,16 @@ export default async function AnalyticsPage() {
   })
   if (!membership) redirect("/onboarding")
 
+  const cookieStore = await cookies()
+  const timezone = cookieStore.get("x-timezone")?.value || "UTC"
+
   const [heatmap, languages, projects, aiStats, aiTrend, agentBreakdown] =
     await Promise.all([
-      getActivityHeatmap(userId, 30),
+      getActivityHeatmap(userId, 30, timezone),
       getLanguageBreakdown(userId, 30),
       getProjectBreakdown(userId, 30),
       getAICodingStats(userId, 30),
-      getAITrend(userId, 30),
+      getAITrend(userId, 30, timezone),
       getAgentBreakdown(userId, 30),
     ])
 
