@@ -4,6 +4,7 @@ import type { JWT } from "next-auth/jwt"
 
 import { authConfig } from "./auth.config"
 import Credentials from "next-auth/providers/credentials"
+import BrevoProvider from "./brevo-provider"
 import { EncryptedDrizzleAdapter } from "./encrypted-adapter"
 import { db } from "@/lib/db"
 import { users, accounts, sessions, verificationTokens, workspaceMembers } from "@/lib/db/schema"
@@ -25,6 +26,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
   providers: [
     ...authConfig.providers,
+    BrevoProvider(),
     Credentials({
       name: "credentials",
       credentials: {
