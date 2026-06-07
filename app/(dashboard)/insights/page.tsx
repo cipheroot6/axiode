@@ -43,7 +43,7 @@ export default async function InsightsPage() {
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">Billing Insights</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-white">Insights</h1>
         <p className="text-sm text-muted-foreground/60 font-medium">
           Quantify the revenue impact of automated time tracking.
         </p>

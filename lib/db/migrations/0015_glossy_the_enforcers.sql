@@ -1,0 +1,1 @@
+ALTER TABLE "coding_sessions" ADD COLUMN "machine" text;

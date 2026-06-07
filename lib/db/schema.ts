@@ -169,6 +169,7 @@ export const codingSessions = pgTable("coding_sessions", {
   cursorPos: integer("cursor_pos"),
   linesInFile: integer("lines_in_file"),
   isWrite: boolean("is_write").default(false).notNull(),
+  machine: text("machine"),
 },
 (table) => [
   index("coding_sessions_user_started_idx").on(table.userId, table.startedAt),

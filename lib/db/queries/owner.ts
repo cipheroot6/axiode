@@ -381,11 +381,9 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   const lastWeekSince = subDays(new Date(), 14)
   const lastWeekUntil = subDays(new Date(), 7)
 
-  const [totalsResult, microResult, offHoursResult, lastWeekResult, highRiskResult] = await Promise.all([
+  const [activeDevsResult, lastWeekResult, groupedSessionsResult] = await Promise.all([
     db
       .select({
-        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-        sessionCount: sql<number>`COUNT(*)`,
         activeDevs: sql<number>`COUNT(DISTINCT ${codingSessions.userId})`,
       })
       .from(codingSessions)
@@ -393,39 +391,6 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
         and(
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, since)
-        )
-      ),
-
-    db
-      .select({
-        count: sql<number>`COUNT(*)`,
-        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      })
-      .from(codingSessions)
-      .where(
-        and(
-          eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.startedAt, since),
-          lt(codingSessions.durationSeconds, MICRO_THRESHOLD),
-          sql`${codingSessions.durationSeconds} > 0`
-        )
-      ),
-
-    db
-      .select({
-        count: sql<number>`COUNT(*)`,
-        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      })
-      .from(codingSessions)
-      .where(
-        and(
-          eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.startedAt, since),
-          sql`(
-            EXTRACT(DOW FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
-            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
-            OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
-          )`
         )
       ),
 
@@ -442,37 +407,106 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
         )
       ),
 
-    db
-      .select({
-        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      })
-      .from(codingSessions)
-      .where(
-        and(
-          eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.startedAt, since),
-          or(
-            and(
-              lt(codingSessions.durationSeconds, MICRO_THRESHOLD),
-              sql`${codingSessions.durationSeconds} > 0`
-            ),
-            sql`(
-              EXTRACT(DOW FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) IN (0, 6)
-              OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) < 9
-              OR EXTRACT(HOUR FROM ${codingSessions.startedAt} AT TIME ZONE 'UTC' AT TIME ZONE ${safeTimezone}) >= 17
-            )`
-          )
-        )
+    db.execute<{ started_at: string | Date; total_duration_seconds: string | number }>(sql`
+      WITH ordered AS (
+        SELECT 
+          user_id,
+          project,
+          started_at,
+          (started_at + (duration_seconds || ' seconds')::interval) as ended_at,
+          duration_seconds
+        FROM coding_sessions
+        WHERE workspace_id = ${workspaceId} AND started_at >= ${since}
       ),
+      max_ends AS (
+        SELECT 
+          user_id,
+          project,
+          started_at,
+          ended_at,
+          duration_seconds,
+          MAX(ended_at) OVER (PARTITION BY user_id, project ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) as max_prev_ended_at
+        FROM ordered
+      ),
+      islands AS (
+        SELECT 
+          user_id,
+          project,
+          started_at,
+          ended_at,
+          duration_seconds,
+          SUM(CASE WHEN max_prev_ended_at IS NULL OR EXTRACT(EPOCH FROM (started_at - max_prev_ended_at)) > 1800 THEN 1 ELSE 0 END) OVER (PARTITION BY user_id, project ORDER BY started_at) as island_id
+        FROM max_ends
+      ),
+      grouped AS (
+        SELECT 
+          user_id,
+          project,
+          island_id,
+          MIN(started_at) as started_at,
+          SUM(duration_seconds) as total_duration_seconds
+        FROM islands
+        GROUP BY user_id, project, island_id
+      )
+      SELECT 
+        started_at,
+        total_duration_seconds
+      FROM grouped
+    `)
   ])
 
-  const totals = totalsResult[0]
-  const microStats = microResult[0]
-  const offHoursStats = offHoursResult[0]
-  const lastWeekTotals = lastWeekResult[0]
+  const activeDevs = Number(activeDevsResult[0]?.activeDevs ?? 0)
+  const lastWeek = Number(lastWeekResult[0]?.totalSeconds ?? 0)
 
-  const thisWeek = Number(totals?.totalSeconds ?? 0)
-  const lastWeek = Number(lastWeekTotals?.totalSeconds ?? 0)
+  let thisWeek = 0
+  const sessionCount = groupedSessionsResult.length
+  
+  let microCount = 0
+  let microSeconds = 0
+
+  let offHoursCount = 0
+  let offHoursSeconds = 0
+
+  let highRiskSeconds = 0
+
+  const isOffHours = (d: Date) => {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", { 
+        timeZone: safeTimezone, 
+        hour: 'numeric', 
+        hourCycle: 'h23', 
+        weekday: 'short' 
+      }).formatToParts(d)
+      const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
+      const weekday = parts.find(p => p.type === 'weekday')?.value
+      return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
+    } catch { 
+      return false 
+    }
+  }
+
+  for (const row of groupedSessionsResult) {
+    const start = new Date(row.started_at)
+    const duration = Number(row.total_duration_seconds)
+    
+    thisWeek += duration
+
+    const isMicro = duration < MICRO_THRESHOLD
+    const isOff = isOffHours(start)
+
+    if (isMicro) {
+      microCount++
+      microSeconds += duration
+    }
+    if (isOff) {
+      offHoursCount++
+      offHoursSeconds += duration
+    }
+    if (isMicro || isOff) {
+      highRiskSeconds += duration
+    }
+  }
+
   const weekOverWeekChange = lastWeek > 0
     ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100)
     : null
@@ -480,19 +514,19 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   return {
     thisWeek: {
       totalSeconds: thisWeek,
-      sessionCount: Number(totals?.sessionCount ?? 0),
-      activeDevs: Number(totals?.activeDevs ?? 0),
+      sessionCount,
+      activeDevs,
     },
-    weekOverWeekChange,   // null if no data last week, otherwise % change
+    weekOverWeekChange,
     microSessions: {
-      count: Number(microStats?.count ?? 0),
-      totalSeconds: Number(microStats?.totalSeconds ?? 0),
+      count: microCount,
+      totalSeconds: microSeconds,
     },
     offHoursWork: {
-      count: Number(offHoursStats?.count ?? 0),
-      totalSeconds: Number(offHoursStats?.totalSeconds ?? 0),
+      count: offHoursCount,
+      totalSeconds: offHoursSeconds,
     },
-    totalHighRiskSeconds: Number(highRiskResult[0]?.totalSeconds ?? 0),
+    totalHighRiskSeconds: highRiskSeconds,
   }
 }
 

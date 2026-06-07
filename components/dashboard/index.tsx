@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Flame, Clock, Activity } from "lucide-react"
+import { formatDuration } from "@/lib/utils"
 import { AICodingCard } from "./AICodingCard"
 
 interface AiStats {
@@ -12,14 +13,14 @@ interface AiStats {
 interface DashboardOverviewProps {
   streak: number
   weeklyTotalSeconds: number
-  totalSessions: number
+  todayTotalSeconds: number
   aiStats: AiStats | null
 }
 
 export function DashboardOverview({
   streak,
   weeklyTotalSeconds,
-  totalSessions,
+  todayTotalSeconds,
   aiStats,
 }: DashboardOverviewProps) {
   return (
@@ -70,21 +71,21 @@ export function DashboardOverview({
         writeRatio={aiStats?.writeRatio ?? 0}
       />
 
-      {/* Total Sessions Card */}
+      {/* Today Total Card */}
       <Card className="relative overflow-hidden border border-white/[0.04] bg-[#0a0a0b] hover:border-white/[0.12] hover:shadow-[0_0_24px_rgba(16,185,129,0.04)] transition-all duration-300 transform hover:-translate-y-[2px] group">
         {/* Green Glow Border Top */}
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
         <CardHeader className="flex flex-row items-center justify-between pb-2 px-6 pt-6">
           <CardTitle className="text-[11px] font-extrabold tracking-widest text-muted-foreground/60 uppercase">
-            Total Sessions
+            Time Coded Today
           </CardTitle>
           <div className="bg-emerald-500/10 p-2 rounded-xl border border-emerald-500/20 group-hover:bg-emerald-500/20 transition-all duration-300">
             <Activity className="size-4.5 text-emerald-500" />
           </div>
         </CardHeader>
         <CardContent className="px-6 pb-6 pt-2">
-          <div className="text-3xl font-extrabold tracking-tight text-white">{totalSessions}</div>
-          <p className="text-[11px] text-muted-foreground/50 mt-1 font-medium">all-time logged sessions</p>
+          <div className="text-3xl font-extrabold tracking-tight text-white">{formatDuration(todayTotalSeconds)}</div>
+          <p className="text-[11px] text-muted-foreground/50 mt-1 font-medium">time logged today</p>
         </CardContent>
       </Card>
     </div>

@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
+import { cookies } from "next/headers"
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { db } from "@/lib/db"
@@ -45,22 +46,18 @@ export default async function DashboardPage({
   })
   if (!membership) redirect("/onboarding")
 
-  const [streak, heatmapData, recentSessions, totalResult, aiStats] =
+  const cookieStore = await cookies()
+  const timezone = cookieStore.get("x-timezone")?.value || "UTC"
+
+  const [streak, heatmapData, recentSessions, aiStats] =
     await Promise.all([
-      getCodingStreak(userId),
-      getActivityHeatmap(userId, 365),
+      getCodingStreak(userId, timezone),
+      getActivityHeatmap(userId, 365, timezone),
       db.query.codingSessions.findMany({
-        where: and(
-          eq(codingSessions.userId, userId),
-          gte(codingSessions.durationSeconds, 10)
-        ),
+        where: eq(codingSessions.userId, userId),
         orderBy: [desc(codingSessions.startedAt)],
         limit: sessionsLimit * 5,
       }).then((sessions) => groupSessions(sessions).slice(0, sessionsLimit)),
-      db
-        .select({ count: sql<number>`count(*)` })
-        .from(codingSessions)
-        .where(eq(codingSessions.userId, userId)),
       getAICodingStats(userId, 7),
     ])
 
@@ -69,7 +66,8 @@ export default async function DashboardPage({
     .filter((d) => new Date(d.date) >= weekAgo)
     .reduce((sum, d) => sum + Number(d.totalSeconds), 0)
 
-  const totalSessions = Number(totalResult[0]?.count ?? 0)
+  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
+  const todayTotalSeconds = Number(heatmapData.find(d => d.date === todayStr)?.totalSeconds ?? 0)
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
@@ -83,7 +81,7 @@ export default async function DashboardPage({
       <DashboardOverview
         streak={streak}
         weeklyTotalSeconds={weeklyTotalSeconds}
-        totalSessions={totalSessions}
+        todayTotalSeconds={todayTotalSeconds}
         aiStats={aiStats}
       />
 

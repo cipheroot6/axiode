@@ -44,7 +44,6 @@ export function Navbar() {
             { label: "Problem", href: "/#problem" },
             { label: "How it works", href: "/#how-it-works" },
             { label: "Features", href: "/#features" },
-            { label: "Demo", href: "/demo" },
             { label: "Pricing", href: "/pricing" },
             { label: "FAQ", href: "/#faq" },
           ].map((link) => (

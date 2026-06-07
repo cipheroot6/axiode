@@ -42,6 +42,7 @@ DECLARE
   p_cursor_pos INT;
   p_lines_in_file INT;
   p_plugin TEXT;
+  p_machine TEXT;
 BEGIN
   -- Resolve workspace_id for the user
   SELECT workspace_id INTO v_workspace_id
@@ -69,6 +70,7 @@ BEGIN
     p_cursor_pos := (hb->>'cursor_pos')::INT;
     p_lines_in_file := (hb->>'lines_in_file')::INT;
     p_plugin := hb->>'plugin';
+    p_machine := hb->>'machine';
 
     -- Convert Unix timestamp (seconds) to TIMESTAMP
     hb_time := to_timestamp(p_time);
@@ -80,6 +82,8 @@ BEGIN
       WHERE user_id = p_user_id 
         AND source = 'ide' 
         AND project IS NOT NULL 
+        AND COALESCE(machine, '') = COALESCE(p_machine, '')
+        AND ended_at <= hb_time
         AND project NOT IN ('antigravity', 'brain', 'cline', 'roo', 'aider', 'tutor', 'openhands', 'claude', '.gemini', '.cline', '.roo', '.aider', '.cursor', '.openhands', '.claude')
       ORDER BY ended_at DESC
       LIMIT 1;
@@ -89,11 +93,13 @@ BEGIN
       END IF;
     END IF;
 
-    -- 1. Find the ABSOLUTE most recent session for this user
+    -- 1. Find the ABSOLUTE most recent session for this user and machine that happened before this heartbeat
     SELECT id, ended_at, project INTO latest_session_id, latest_ended_at, latest_project
     FROM coding_sessions
     WHERE user_id = p_user_id 
       AND source = 'ide'
+      AND COALESCE(machine, '') = COALESCE(p_machine, '')
+      AND ended_at <= hb_time
     ORDER BY ended_at DESC
     LIMIT 1;
 
@@ -104,8 +110,8 @@ BEGIN
       duration_diff := NULL;
     END IF;
 
-    -- 2. Check if we should merge the gap (gap < 900)
-    IF latest_session_id IS NOT NULL AND duration_diff >= 0 AND duration_diff < 900 THEN
+    -- 2. Check if we should merge the gap (gap < 900) AND if it is the same day (midnight breaker)
+    IF latest_session_id IS NOT NULL AND duration_diff >= 0 AND duration_diff < 900 AND DATE(hb_time) = DATE(latest_ended_at) THEN
       
       IF COALESCE(p_project, '') = COALESCE(latest_project, '') THEN
         -- Same project: Just add duration_diff. The 120s tail naturally slides to this new heartbeat.
@@ -129,18 +135,28 @@ BEGIN
 
       ELSE
         -- Different project! 
-        -- Give the gap to the OLD project, but REMOVE its 120s tail, because the tail belongs to the end of the timeline!
-        UPDATE coding_sessions
-        SET 
-          duration_seconds = GREATEST(duration_seconds - 120 + duration_diff, 0),
-          ended_at = hb_time
-        WHERE id = latest_session_id;
+        -- Orphaned Gap Rule: If actual coding time (duration - 120 tail) < 15 mins, do NOT add the gap.
+        -- Just remove the 120s tail and seal the session as a micro-session.
+        IF (duration_seconds - 120) < 900 THEN
+          UPDATE coding_sessions
+          SET 
+            duration_seconds = GREATEST(duration_seconds - 120, 0),
+            ended_at = hb_time
+          WHERE id = latest_session_id;
+        ELSE
+          -- Session was > 15 mins, so they get the gap (thinking time) credited.
+          UPDATE coding_sessions
+          SET 
+            duration_seconds = GREATEST(duration_seconds - 120 + duration_diff, 0),
+            ended_at = hb_time
+          WHERE id = latest_session_id;
+        END IF;
 
         -- Create a new session for the NEW project, with the 120s tail attached.
         INSERT INTO coding_sessions (
           user_id, workspace_id, project, language, duration_seconds, 
           started_at, ended_at, source, category, ai_line_changes, human_line_changes, 
-          agent, entity, entity_type, is_write, line_no, cursor_pos, lines_in_file, plugin
+          agent, entity, entity_type, is_write, line_no, cursor_pos, lines_in_file, plugin, machine
         )
         VALUES (
           p_user_id, 
@@ -161,7 +177,8 @@ BEGIN
           p_line_no,
           p_cursor_pos,
           p_lines_in_file,
-          p_plugin
+          p_plugin,
+          p_machine
         );
       END IF;
     
@@ -170,7 +187,7 @@ BEGIN
       INSERT INTO coding_sessions (
         user_id, workspace_id, project, language, duration_seconds, 
         started_at, ended_at, source, category, ai_line_changes, human_line_changes, 
-        agent, entity, entity_type, is_write, line_no, cursor_pos, lines_in_file, plugin
+        agent, entity, entity_type, is_write, line_no, cursor_pos, lines_in_file, plugin, machine
       )
       VALUES (
         p_user_id, 
@@ -191,7 +208,8 @@ BEGIN
         p_line_no,
         p_cursor_pos,
         p_lines_in_file,
-        p_plugin
+        p_plugin,
+        p_machine
       );
     END IF;
   END LOOP;

@@ -56,7 +56,11 @@ export default async function DevDrilldownPage({
   const { member, heatmap, languages, projects, recentSessions } = profile
 
   const totalSeconds = heatmap.reduce((sum, d) => sum + Number(d.totalSeconds), 0)
-  const topLanguage = languages[0]?.language ?? "N/A"
+  
+  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
+  const todayTotalSeconds = Number(heatmap.find(d => d.date === todayStr)?.totalSeconds ?? 0)
+
+  const topProject = projects[0]?.project ?? "Untagged"
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
@@ -110,31 +114,31 @@ export default async function DevDrilldownPage({
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Sessions
+              Time Coded Today
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{recentSessions.length}+</p>
+            <p className="text-2xl font-bold">{formatDuration(todayTotalSeconds)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Top Language
+              Top Project
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{topLanguage}</p>
+            <p className="text-2xl font-bold truncate">{topProject}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Languages
+              Projects
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{languages.length}</p>
+            <p className="text-2xl font-bold">{projects.length}</p>
           </CardContent>
         </Card>
       </div>
