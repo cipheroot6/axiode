@@ -232,6 +232,7 @@ export default async function DevDrilldownPage({
               <Link
                 href={`/team/${memberId}?days=${days}&limit=${sessionsLimit + 10}`}
                 scroll={false}
+                prefetch={false}
                 className={buttonVariants({ variant: "outline", size: "sm", className: "bg-transparent text-white hover:bg-white/[0.04] border-white/[0.1]" })}
               >
                 Load More

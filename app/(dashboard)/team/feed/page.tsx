@@ -70,6 +70,7 @@ export default async function FeedPage({
         <div className="inline-flex h-9 items-center justify-center rounded-lg bg-white/[0.04] p-1 text-muted-foreground">
           <Link
             href="?filter=all"
+            prefetch={false}
             className={cn(
               "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               filter === "all" ? "bg-white/[0.1] text-foreground shadow" : "hover:text-foreground hover:bg-white/[0.05]"
@@ -79,6 +80,7 @@ export default async function FeedPage({
           </Link>
           <Link
             href="?filter=off-hours"
+            prefetch={false}
             className={cn(
               "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               filter === "off-hours" ? "bg-indigo-500/20 text-indigo-400 shadow" : "hover:text-indigo-400/80 hover:bg-white/[0.05]"
@@ -88,6 +90,7 @@ export default async function FeedPage({
           </Link>
           <Link
             href="?filter=micro"
+            prefetch={false}
             className={cn(
               "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               filter === "micro" ? "bg-rose-500/20 text-rose-400 shadow" : "hover:text-rose-400/80 hover:bg-white/[0.05]"
@@ -117,6 +120,7 @@ export default async function FeedPage({
               <Link
                 href={`?filter=${filter}&limit=${limit + 10}`}
                 scroll={false}
+                prefetch={false}
                 className={buttonVariants({ variant: "outline", size: "sm", className: "bg-transparent text-white hover:bg-white/[0.04] border-white/[0.1]" })}
               >
                 Load More

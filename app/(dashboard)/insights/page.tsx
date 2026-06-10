@@ -102,7 +102,7 @@ export default async function InsightsPage() {
       <h2 className="text-xl font-bold tracking-tight">High-Risk Unbilled Hours This week</h2>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Link href="/team/feed?filter=micro" className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
+        <Link href="/team/feed?filter=micro" prefetch={false} className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
           <Card className="border-amber-500/20 h-full group-hover:border-amber-500/40 transition-colors cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-sm font-medium">Micro-sessions</CardTitle>
@@ -118,7 +118,7 @@ export default async function InsightsPage() {
           </Card>
         </Link>
 
-        <Link href="/team/feed?filter=off-hours" className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
+        <Link href="/team/feed?filter=off-hours" prefetch={false} className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
           <Card className="border-amber-500/20 h-full group-hover:border-amber-500/40 transition-colors cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-sm font-medium">Off-hours Work</CardTitle>
