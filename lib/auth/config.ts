@@ -60,21 +60,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }: {
-      token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
-      user?: { id?: string }
-      trigger?: "signIn" | "signUp" | "update"
-      session?: any
-    }) {
-      // Only runs once on sign-in — DB query happens here
-      if (user) {
-        token.id = user.id
-        const membership = await db.query.workspaceMembers.findFirst({
-          where: eq(workspaceMembers.userId, user.id)
-        })
-        token.role = membership?.role ?? null
-        token.activeWorkspaceId = membership?.workspaceId ?? null
-      }
+      async jwt({ token, user, trigger, session }: {
+        token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
+        user?: { id?: string }
+        trigger?: "signIn" | "signUp" | "update"
+        session?: any
+      }) {
+        // Only runs once on sign-in — DB query happens here
+        if (user?.id) {
+          token.id = user.id
+          const membership = await db.query.workspaceMembers.findFirst({
+            where: eq(workspaceMembers.userId, user.id)
+          })
+           token.role = membership?.role ?? null
+           token.activeWorkspaceId = membership?.workspaceId ?? undefined
+        }
 
       // Refresh role when workspace is switched
       if (trigger === 'update' && session?.activeWorkspaceId) {
