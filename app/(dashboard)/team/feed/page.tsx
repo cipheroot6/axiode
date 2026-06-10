@@ -1,3 +1,5 @@
+export const revalidate = 60
+
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
@@ -23,7 +25,8 @@ export default async function FeedPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
   const sp = await searchParams
-  const filter = sp.filter === "high-risk" ? "high-risk" : "all"
+  const filterValue = ["all", "high-risk", "off-hours", "micro"].includes(sp.filter as string) ? (sp.filter as string) : "all"
+  const filter = filterValue as "all" | "high-risk" | "off-hours" | "micro"
   const limit = parseInt(sp.limit as string) || 20
 
   const session = await getSession()
@@ -75,20 +78,34 @@ export default async function FeedPage({
             All Activity
           </Link>
           <Link
-            href="?filter=high-risk"
+            href="?filter=off-hours"
             className={cn(
               "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-              filter === "high-risk" ? "bg-amber-500/20 text-amber-500 shadow" : "hover:text-amber-500/80 hover:bg-white/[0.05]"
+              filter === "off-hours" ? "bg-indigo-500/20 text-indigo-400 shadow" : "hover:text-indigo-400/80 hover:bg-white/[0.05]"
             )}
           >
-            Likely Missed
+            Off Hours
+          </Link>
+          <Link
+            href="?filter=micro"
+            className={cn(
+              "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              filter === "micro" ? "bg-rose-500/20 text-rose-400 shadow" : "hover:text-rose-400/80 hover:bg-white/[0.05]"
+            )}
+          >
+            Micro
           </Link>
         </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>{filter === "high-risk" ? "Likely Missed Activity" : "Recent Activity"}</CardTitle>
+          <CardTitle>
+            {filter === "high-risk" ? "Likely Missed Activity" :
+             filter === "off-hours" ? "Off Hours Activity" :
+             filter === "micro" ? "Micro Sessions" :
+             "Recent Activity"}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ActivityFeed

@@ -60,102 +60,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, req }: {
+    async jwt({ token, user, trigger, session }: {
       token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
       user?: { id?: string }
-      req?: {
-        headers?: { get: (name: string) => string | null }
-        cookies?: { get: (name: string) => { value: string } | undefined }
-      }
+      trigger?: "signIn" | "signUp" | "update"
+      session?: any
     }) {
+      // Only runs once on sign-in — DB query happens here
       if (user) {
         token.id = user.id
-      }
-      
-      const userId = (token.id as string) || (token.sub as string)
-      if (!userId) return token
-
-      // Resolve the browser's dynamic active_workspace_id
-      let currentActiveWorkspaceId: string | null = null
-      if (req && typeof req.headers?.get === 'function') {
-        const cookieHeader = req.headers.get("cookie");
-        if (cookieHeader) {
-          const match = cookieHeader.match(/active_workspace_id=([^;]+)/);
-          if (match) currentActiveWorkspaceId = match[1];
-        }
-      } else if (req && req.cookies && typeof req.cookies.get === 'function') {
-        currentActiveWorkspaceId = req.cookies.get("active_workspace_id")?.value ?? null;
+        const membership = await db.query.workspaceMembers.findFirst({
+          where: eq(workspaceMembers.userId, user.id)
+        })
+        token.role = membership?.role ?? null
+        token.activeWorkspaceId = membership?.workspaceId ?? null
       }
 
-      // Check if we already have the profile and correct role cached in the JWE cookie!
-      // If the cached activeWorkspaceId in the JWT matches the browser cookie, we return the JWT immediately with ZERO Redis/DB hits!
-      const isWorkspaceMatch = token.activeWorkspaceId === currentActiveWorkspaceId
-      if (token.name && token.picture && isWorkspaceMatch && token.role !== undefined) {
-        return token
+      // Refresh role when workspace is switched
+      if (trigger === 'update' && session?.activeWorkspaceId) {
+        const membership = await db.query.workspaceMembers.findFirst({
+          where: and(
+            eq(workspaceMembers.userId, token.id as string),
+            eq(workspaceMembers.workspaceId, session.activeWorkspaceId)
+          )
+        })
+        token.role = membership?.role ?? null
+        token.activeWorkspaceId = session.activeWorkspaceId
       }
 
-      // If we don't have the profile cached in JWT, fetch and cache it in the JWT
-      if (!token.name || !token.picture) {
-        const [dbUser] = await db
-          .select({ name: users.name, image: users.image })
-          .from(users)
-          .where(eq(users.id, userId))
-          .limit(1)
-        if (dbUser) {
-          token.name = dbUser.name
-          token.picture = dbUser.image
-        }
-      }
-
-      // If there's a workspace mismatch or role is not set, resolve the new role
-      if (!isWorkspaceMatch || token.role === undefined) {
-        const activeWorkspaceId = currentActiveWorkspaceId
-        
-        const cacheKey = activeWorkspaceId
-          ? `axiode:user:${userId}:workspace:${activeWorkspaceId}:role`
-          : `axiode:user:${userId}:active-role`
-
-        let role: string | null = null
-        try {
-          role = await redis.get<string>(cacheKey)
-        } catch (err) {
-          console.error("Failed to read role from Redis in JWT callback:", err)
-        }
-
-        if (role === null) {
-          let membership;
-          if (activeWorkspaceId) {
-            membership = await db.query.workspaceMembers.findFirst({
-              where: and(
-                eq(workspaceMembers.userId, userId),
-                eq(workspaceMembers.workspaceId, activeWorkspaceId)
-              ),
-            })
-          }
-          if (!membership) {
-            membership = await db.query.workspaceMembers.findFirst({
-              where: eq(workspaceMembers.userId, userId),
-            })
-          }
-          role = membership?.role ?? null
-          // Cache the negative/positive authorization in Redis using the __none__ sentinel
-          try {
-            await redis.set(cacheKey, role ?? "__none__", { ex: 3600 })
-          } catch (err) {
-            console.error("Failed to write role to Redis:", err)
-          }
-        }
-
-        // Standardize Sentinel Role caching
-        if (role === "__none__") {
-          role = null
-        }
-
-        token.role = role
-        token.activeWorkspaceId = activeWorkspaceId || undefined
-      }
-
-      return token
+      return token // No Redis. No DB. Just the token.
     },
     async session({ session, token }: { session: Session; token: JWT & { activeWorkspaceId?: string; role?: string | null } }) {
       const userId = (token?.id as string) || (token?.sub as string)

@@ -31,6 +31,7 @@ export default function OnboardingPage() {
   const { data: session, status } = useSession();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [isCheckingWorkspace, setIsCheckingWorkspace] = useState(true);
   const [copied, setCopied] = useState(false);
   const [workspaceName, _setWorkspaceName] = useState("");
   const [workspaceSlug, setWorkspaceSlug] = useState("");
@@ -39,16 +40,33 @@ export default function OnboardingPage() {
   const [inviteLink, setInviteLink] = useState("axiode.vercel.app/join/...");
   const router = useRouter();
 
-  // Auth guard: redirect unauthenticated users to signup
+  // Auth guard: redirect unauthenticated users to login
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/signup");
+      router.replace("/login");
     }
   }, [status, router]);
 
   // Workspace guard: redirect users who already have a workspace to dashboard
-  // This is a safety check in case they bypass layout guards
-  // We'll skip the fetch for now as it's handled in DashboardLayout anyway
+  useEffect(() => {
+    if (status === "authenticated") {
+      fetch("/api/user/workspace-status")
+        .then((res) => {
+          if (!res.ok) throw new Error("Failed to fetch");
+          return res.json();
+        })
+        .then((data) => {
+          if (data.hasWorkspace) {
+            router.replace("/dashboard");
+          } else {
+            setIsCheckingWorkspace(false);
+          }
+        })
+        .catch(() => setIsCheckingWorkspace(false));
+    } else if (status === "unauthenticated") {
+      setIsCheckingWorkspace(false);
+    }
+  }, [status, router]);
 
   const displayName =
     session?.user?.name || session?.user?.email?.split("@")[0] || "Developer";
@@ -111,7 +129,7 @@ export default function OnboardingPage() {
   };
 
   // Show loading while checking auth
-  if (status === "loading") {
+  if (status === "loading" || isCheckingWorkspace) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

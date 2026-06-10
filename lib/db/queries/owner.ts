@@ -335,7 +335,7 @@ export async function getProjectDetail(workspaceId: string, project: string, day
 export async function getActivityFeed(
   workspaceId: string, 
   limit = 50, 
-  filter: "all" | "high-risk" = "all", 
+  filter: "all" | "high-risk" | "off-hours" | "micro" = "all", 
   timezone: string = "UTC"
 ) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
@@ -365,35 +365,41 @@ export async function getActivityFeed(
 
   let grouped = groupSessions(rows)
 
-  if (filter === "high-risk") {
-    const MICRO_THRESHOLD = 15 * 60
+  const MICRO_THRESHOLD = 15 * 60
 
-    const isOffHours = (d: Date) => {
-      try {
-        const parts = new Intl.DateTimeFormat("en-US", { 
-          timeZone: safeTimezone, 
-          hour: 'numeric', 
-          hourCycle: 'h23', 
-          weekday: 'short' 
-        }).formatToParts(d)
-        const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
-        const weekday = parts.find(p => p.type === 'weekday')?.value
-        return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
-      } catch { 
-        return false 
-      }
+  const isOffHours = (d: Date) => {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", { 
+        timeZone: safeTimezone, 
+        hour: 'numeric', 
+        hourCycle: 'h23', 
+        weekday: 'short' 
+      }).formatToParts(d)
+      const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
+      const weekday = parts.find(p => p.type === 'weekday')?.value
+      return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
+    } catch { 
+      return false 
     }
-
-    grouped = grouped.filter(session => {
-      const start = new Date(session.startedAt)
-      const duration = session.durationSeconds
-      const isMicro = duration < MICRO_THRESHOLD
-      const isOff = isOffHours(start)
-      return isMicro || isOff
-    })
   }
 
-  return grouped.slice(0, limit).map((r) => ({
+  let processed = grouped.map(session => {
+    const start = new Date(session.startedAt)
+    const duration = session.durationSeconds
+    const isMicro = duration < MICRO_THRESHOLD
+    const isOff = isOffHours(start)
+    return { ...session, isMicro, isOffHours: isOff }
+  })
+
+  if (filter === "high-risk") {
+    processed = processed.filter(session => session.isMicro || session.isOffHours)
+  } else if (filter === "off-hours") {
+    processed = processed.filter(session => session.isOffHours)
+  } else if (filter === "micro") {
+    processed = processed.filter(session => session.isMicro)
+  }
+
+  return processed.slice(0, limit).map((r) => ({
     ...r,
     project: r.project ?? "Untagged",
     language: r.language ?? "Unknown",
@@ -413,7 +419,7 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   const lastWeekSince = subDays(new Date(), 14)
   const lastWeekUntil = subDays(new Date(), 7)
 
-  const [activeDevsResult, lastWeekResult, groupedSessionsResult] = await Promise.all([
+  const [activeDevsResult, groupedSessionsResult] = await Promise.all([
     db
       .select({
         activeDevs: sql<number>`COUNT(DISTINCT ${codingSessions.userId})`,
@@ -423,19 +429,6 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
         and(
           eq(codingSessions.workspaceId, workspaceId),
           gte(codingSessions.startedAt, since)
-        )
-      ),
-
-    db
-      .select({
-        totalSeconds: sql<number>`COALESCE(SUM(${codingSessions.durationSeconds}), 0)`,
-      })
-      .from(codingSessions)
-      .where(
-        and(
-          eq(codingSessions.workspaceId, workspaceId),
-          gte(codingSessions.startedAt, lastWeekSince),
-          lt(codingSessions.startedAt, lastWeekUntil)
         )
       ),
 
@@ -488,7 +481,6 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
   ])
 
   const activeDevs = Number(activeDevsResult[0]?.activeDevs ?? 0)
-  const lastWeek = Number(lastWeekResult[0]?.totalSeconds ?? 0)
 
   let thisWeek = 0
   const sessionCount = groupedSessionsResult.length
@@ -539,17 +531,13 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
     }
   }
 
-  const weekOverWeekChange = lastWeek > 0
-    ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100)
-    : null
-
   return {
     thisWeek: {
       totalSeconds: thisWeek,
       sessionCount,
       activeDevs,
     },
-    weekOverWeekChange,
+    weekOverWeekChange: null,
     microSessions: {
       count: microCount,
       totalSeconds: microSeconds,

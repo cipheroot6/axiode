@@ -30,7 +30,11 @@ export const proxy = auth(async (req) => {
 
   // Member-only dev pages: owners should be redirected away
   const devPageRoutes = ["/dashboard", "/analytics", "/sessions", "/github"];
-  const isDevPageRoute = devPageRoutes.some((route) => pathname === route);
+  const isDevPageRoute = devPageRoutes.some((route) => pathname === route || pathname.startsWith(route + "/"));
+
+  // Owner-only pages: devs should be redirected away
+  const ownerPageRoutes = ["/team", "/billing", "/insights", "/reports", "/settings", "/workspace"];
+  const isOwnerPageRoute = ownerPageRoutes.some((route) => pathname === route || pathname.startsWith(route + "/"));
 
   const dashboardRoutes = [
     "/dashboard",
@@ -50,11 +54,13 @@ export const proxy = auth(async (req) => {
   // This prevents redirect loops from exhausting the rate limit quota
   const userRole = req.auth?.user?.role;
   const isAdmin = userRole === "primary_owner" || userRole === "co_owner";
+  const isMember = userRole === "member" || userRole === "developer";
 
   const willRedirect =
     (isDashboardRoute && !req.auth) ||
     ((isAuthPageRoute || isMarketingRoute) && req.auth) ||
-    (isDevPageRoute && isAdmin);
+    (isDevPageRoute && isAdmin) ||
+    (isOwnerPageRoute && isMember);
 
   // Only apply rate limiting to requests that won't redirect or are API routes
   // Heartbeat routes are excluded — they use per-token rate limiting in the handler
@@ -308,6 +314,10 @@ export const proxy = auth(async (req) => {
   else if (isDevPageRoute && isAdmin) {
     response = NextResponse.redirect(new URL("/team/overview", req.url));
   }
+  // Redirect devs away from owner-only pages
+  else if (isOwnerPageRoute && isMember) {
+    response = NextResponse.redirect(new URL("/dashboard", req.url));
+  }
   // Redirect unauthenticated users trying to access dashboard routes to /login
   else if (isDashboardRoute && !req.auth) {
     response = NextResponse.redirect(new URL("/login", req.url));
@@ -338,6 +348,6 @@ export const proxy = auth(async (req) => {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/webhooks).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api/webhooks|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

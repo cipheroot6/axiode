@@ -14,6 +14,8 @@ type FeedRowData = {
   startedAt: Date
   endedAt: Date
   isLive: boolean
+  isMicro?: boolean
+  isOffHours?: boolean
 }
 
 export function ActivityFeed({

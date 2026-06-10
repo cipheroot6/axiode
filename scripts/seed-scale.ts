@@ -14,15 +14,14 @@
 import { config } from "dotenv"
 import postgres from "postgres"
 import { drizzle } from "drizzle-orm/postgres-js"
-import bcrypt from "bcryptjs"
 import { randomBytes } from "crypto"
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import * as schema from "../lib/db/schema"
+import { hashPassword } from "../lib/auth/password"
 
 config({ path: ".env.local" })
 
 const PASSWORD = "Demo@123"
-const SALT_ROUNDS = 12
 
 // ── 36 developers (James is owner, Emma+Marcus are co-owners, not in this list for main sessions) ──
 const DEVELOPERS: Array<{ name: string; email: string; weeklyHours: number }> = [
@@ -188,16 +187,16 @@ function generateMicroSessions(
   project: string,
   language: string,
   canWrite: boolean,
-  count: number,
+  durations: number[],
 ): Array<typeof schema.codingSessions.$inferInsert> {
   const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
   const weekStart = new Date("2026-06-01T00:00:00Z")
   const categories = ["debugging", "code reviewing", "debugging", "coding"]
 
-  for (let i = 0; i < count; i++) {
-    const secs = 180 + Math.floor(Math.random() * 600) // 3-13 min
+  for (let i = 0; i < durations.length; i++) {
+    const secs = durations[i]
     const dayOffset = Math.floor(Math.random() * 5)
-    const hour = 16 + Math.floor(Math.random() * 3) // 16-18 UTC
+    const hour = Math.random() < 0.5 ? 13 : 20 // 13 or 20 UTC to isolate from main sessions
     const minute = Math.floor(Math.random() * 4) * 15
     const startDate = new Date(weekStart)
     startDate.setUTCDate(startDate.getUTCDate() + dayOffset)
@@ -231,14 +230,14 @@ function generateOffHoursSessions(
   project: string,
   language: string,
   canWrite: boolean,
-  count: number,
+  durations: number[],
 ): Array<typeof schema.codingSessions.$inferInsert> {
   const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
   const weekStart = new Date("2026-06-01T00:00:00Z")
   const categories = ["debugging", "coding", "building"]
 
-  for (let i = 0; i < count; i++) {
-    const secs = 1800 + Math.floor(Math.random() * 1800) // 30min-1h
+  for (let i = 0; i < durations.length; i++) {
+    const secs = durations[i]
     const isWeekend = Math.random() < 0.6
     let dayOffset: number
     let hour: number
@@ -285,19 +284,32 @@ async function main() {
   const client = postgres(dbUrl, { max: 1, prepare: false })
   const db = drizzle(client, { schema })
 
-  // Clean all tables (in dependency order)
-  console.log("→ Cleaning database...")
-  await db.delete(schema.codingSessions)
-  await db.delete(schema.workspaceInvites)
-  await db.delete(schema.workspaceMembers)
-  await db.delete(schema.accounts)
-  await db.delete(schema.sessions)
-  await db.delete(schema.verificationTokens)
-  await db.delete(schema.workspaces)
-  await db.delete(schema.users)
-  console.log("✓ Cleaned all tables")
 
-  const hashedPassword = await bcrypt.hash(PASSWORD, SALT_ROUNDS)
+  // Check if workspace already exists
+  const existing = await db.select({ id: schema.workspaces.id })
+    .from(schema.workspaces)
+    .where(eq(schema.workspaces.slug, "crestline-digital"))
+    .limit(1)
+  if (existing.length > 0) {
+    console.log("→ Deleting existing Crestline Digital workspace and associated data...")
+    const wsId = existing[0].id
+    
+    const members = await db.select({ userId: schema.workspaceMembers.userId })
+      .from(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.workspaceId, wsId))
+      
+    const userIds = members.map(m => m.userId)
+    
+    await db.delete(schema.codingSessions).where(eq(schema.codingSessions.workspaceId, wsId))
+    await db.delete(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, wsId))
+    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, wsId))
+    
+    if (userIds.length > 0) {
+      await db.delete(schema.users).where(inArray(schema.users.id, userIds))
+    }
+  }
+
+  const hashedPassword = await hashPassword(PASSWORD)
 
   // ── Create workspace ──────────────────────────────────────────────────────
   console.log("→ Creating workspace: Crestline Digital...")
@@ -323,46 +335,7 @@ async function main() {
   })
   console.log("  ✓ James Whitfield (primary_owner)")
 
-  // James's main sessions (read-only, business hours UTC)
-  const jamesMainSessions = [
-    { s: "2026-06-01 16:00", e: "2026-06-01 19:00", d: 10800, p: "meridian-ecommerce", c: "code reviewing" },
-    { s: "2026-06-01 19:30", e: "2026-06-01 21:30", d: 7200,  p: "meridian-ecommerce", c: "code reviewing" },
-    { s: "2026-06-02 16:00", e: "2026-06-02 19:00", d: 10800, p: "meridian-ecommerce", c: "debugging" },
-    { s: "2026-06-02 19:30", e: "2026-06-02 21:30", d: 7200,  p: "meridian-ecommerce", c: "code reviewing" },
-    { s: "2026-06-03 16:00", e: "2026-06-03 19:00", d: 10800, p: "halcyon-dashboard", c: "code reviewing" },
-    { s: "2026-06-03 19:30", e: "2026-06-03 21:30", d: 7200,  p: "halcyon-dashboard", c: "code reviewing" },
-    { s: "2026-06-04 16:00", e: "2026-06-04 18:00", d: 7200,  p: "halcyon-dashboard", c: "code reviewing" },
-    { s: "2026-06-04 18:30", e: "2026-06-04 20:30", d: 7200,  p: "halcyon-dashboard", c: "debugging" },
-    { s: "2026-06-05 16:00", e: "2026-06-05 19:00", d: 10800, p: "meridian-ecommerce", c: "code reviewing" },
-    { s: "2026-06-05 19:30", e: "2026-06-05 21:30", d: 7200,  p: "meridian-ecommerce", c: "code reviewing" },
-  ]
-  for (const js of jamesMainSessions) {
-    await db.insert(schema.codingSessions).values({
-      userId: owner.id, workspaceId: workspace.id,
-      project: js.p, language: "TypeScript",
-      durationSeconds: js.d, source: "ide",
-      category: js.c, isWrite: false,
-      startedAt: new Date(js.s), endedAt: new Date(js.e),
-    })
-  }
 
-  // James's micro + off-hours sessions
-  const jamesExtraSessions = [
-    { s: "2026-06-02 17:15", e: "2026-06-02 17:22", d: 420,  p: "meridian-ecommerce", c: "debugging" },
-    { s: "2026-06-04 16:05", e: "2026-06-04 16:13", d: 480,  p: "halcyon-dashboard", c: "debugging" },
-    { s: "2026-06-05 17:15", e: "2026-06-05 17:22", d: 420,  p: "meridian-ecommerce", c: "debugging" },
-    { s: "2026-06-06 16:00", e: "2026-06-06 17:30", d: 5400, p: "halcyon-dashboard", c: "code reviewing" },
-  ]
-  for (const js of jamesExtraSessions) {
-    await db.insert(schema.codingSessions).values({
-      userId: owner.id, workspaceId: workspace.id,
-      project: js.p, language: "TypeScript",
-      durationSeconds: js.d, source: "ide",
-      category: js.c, isWrite: false,
-      startedAt: new Date(js.s), endedAt: new Date(js.e),
-    })
-  }
-  console.log("  ✓ James's 10 main + 4 extra sessions inserted")
 
   // ── Create 36 developers (including co-owners Emma + Marcus) ──────────────
   console.log("→ Creating 36 developers and generating sessions...")
@@ -383,19 +356,44 @@ async function main() {
       workspaceId: workspace.id, userId: user.id, role,
     })
 
-    const sessions = generateSessions(user.id, workspace.id, dev.weeklyHours, project, language, !isCoOwner)
-    for (const s of sessions) await db.insert(schema.codingSessions).values(s)
-    totalSessions += sessions.length
+    if (!isCoOwner) {
+      const sessions = generateSessions(user.id, workspace.id, dev.weeklyHours, project, language, true)
+      for (const s of sessions) await db.insert(schema.codingSessions).values(s)
+      totalSessions += sessions.length
 
-    const microCount = 6 + Math.floor(Math.random() * 5)
-    const microSessions = generateMicroSessions(user.id, workspace.id, project, language, !isCoOwner, microCount)
-    for (const s of microSessions) await db.insert(schema.codingSessions).values(s)
-    totalSessions += microSessions.length
+      // Micro and Off-hours sessions (~27 minutes of leak per dev)
+      const targetLeak = 1620 + Math.floor(Math.random() * 50)
+      let remainingLeak = targetLeak
+      const microDurations: number[] = []
+      const offDurations: number[] = []
 
-    const offCount = Math.floor(Math.random() * 3) // 0-2
-    const offSessions = generateOffHoursSessions(user.id, workspace.id, project, language, !isCoOwner, offCount)
-    for (const s of offSessions) await db.insert(schema.codingSessions).values(s)
-    totalSessions += offSessions.length
+      if (Math.random() < 0.4 && remainingLeak > 900) {
+        const offSecs = 960 + Math.floor(Math.random() * (remainingLeak - 960))
+        offDurations.push(offSecs)
+        remainingLeak -= offSecs
+      }
+
+      while (remainingLeak > 0) {
+        if (remainingLeak < 180) {
+          if (microDurations.length > 0) microDurations[0] += remainingLeak
+          else microDurations.push(remainingLeak)
+          break
+        }
+        const maxMicro = Math.min(840, remainingLeak)
+        const minMicro = Math.min(180, remainingLeak)
+        const mSecs = minMicro + Math.floor(Math.random() * (maxMicro - minMicro + 1))
+        microDurations.push(mSecs)
+        remainingLeak -= mSecs
+      }
+
+      const microSessions = generateMicroSessions(user.id, workspace.id, project, language, true, microDurations)
+      for (const s of microSessions) await db.insert(schema.codingSessions).values(s)
+      totalSessions += microSessions.length
+
+      const offSessions = generateOffHoursSessions(user.id, workspace.id, project, language, true, offDurations)
+      for (const s of offSessions) await db.insert(schema.codingSessions).values(s)
+      totalSessions += offSessions.length
+    }
   }
   console.log(`  ✓ 36 developers created — ${totalSessions} sessions generated`)
 

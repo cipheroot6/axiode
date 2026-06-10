@@ -24,6 +24,7 @@ DECLARE
   latest_session_id UUID;
   latest_ended_at TIMESTAMP;
   latest_project TEXT;
+  latest_duration_seconds INT;
   v_workspace_id UUID;
   hb_time TIMESTAMP;
   duration_diff INT;
@@ -76,7 +77,7 @@ BEGIN
     hb_time := to_timestamp(p_time);
 
     -- AI Artifact Sanitization
-    IF p_entity LIKE '%/.gemini/%' OR p_entity LIKE '%/.cline/%' OR p_entity LIKE '%/.roo/%' OR p_entity LIKE '%/.aider/%' OR p_entity LIKE '%/.cursor/tutor/%' OR p_entity LIKE '%/.openhands/%' OR p_entity LIKE '%/.claude/%' THEN
+    IF p_entity LIKE '%/.gemini/%' OR p_entity LIKE '%/.cline/%' OR p_entity LIKE '%/.roo/%' OR p_entity LIKE '%/.aider/%' OR p_entity LIKE '%/.cursor/tutor/%' OR p_entity LIKE '%/.openhands/%' THEN
       SELECT project INTO p_project
       FROM coding_sessions
       WHERE user_id = p_user_id 
@@ -84,7 +85,7 @@ BEGIN
         AND project IS NOT NULL 
         AND COALESCE(machine, '') = COALESCE(p_machine, '')
         AND ended_at <= hb_time
-        AND project NOT IN ('antigravity', 'brain', 'cline', 'roo', 'aider', 'tutor', 'openhands', 'claude', '.gemini', '.cline', '.roo', '.aider', '.cursor', '.openhands', '.claude')
+        AND project NOT IN ('antigravity', 'brain', 'cline', 'roo', 'aider', 'tutor', 'openhands', '.gemini', '.cline', '.roo', '.aider', '.cursor', '.openhands')
       ORDER BY ended_at DESC
       LIMIT 1;
       
@@ -94,7 +95,7 @@ BEGIN
     END IF;
 
     -- 1. Find the ABSOLUTE most recent session for this user and machine that happened before this heartbeat
-    SELECT id, ended_at, project INTO latest_session_id, latest_ended_at, latest_project
+    SELECT id, ended_at, project, duration_seconds INTO latest_session_id, latest_ended_at, latest_project, latest_duration_seconds
     FROM coding_sessions
     WHERE user_id = p_user_id 
       AND source = 'ide'
@@ -137,7 +138,7 @@ BEGIN
         -- Different project! 
         -- Orphaned Gap Rule: If actual coding time (duration - 120 tail) < 15 mins, do NOT add the gap.
         -- Just remove the 120s tail and seal the session as a micro-session.
-        IF (duration_seconds - 120) < 900 THEN
+        IF (latest_duration_seconds - 120) < 900 THEN
           UPDATE coding_sessions
           SET 
             duration_seconds = GREATEST(duration_seconds - 120, 0),

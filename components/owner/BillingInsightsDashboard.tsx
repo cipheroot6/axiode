@@ -66,16 +66,16 @@ export function BillingInsightsDashboard({
       {mounted ? (
         totalHighRiskSeconds > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            {/* Weekly Recovery Card */}
+            {/* Monthly Recovery Card */}
             <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-5 backdrop-blur-sm">
               <p className="text-xs font-semibold text-white/40 tracking-wider uppercase">
-                Weekly Recovery Potential
+                Projected Monthly Recovery
               </p>
               <p className="mt-2 text-3xl font-black text-emerald-400">
-                {formatCurrency(potentialRevenue)}
+                {formatCurrency(potentialRevenue * 4.33)}
               </p>
               <p className="mt-1.5 text-xs text-white/40 leading-relaxed">
-                At <span className="text-white/60 font-semibold">${hourlyRate}/hr</span>, this week&apos;s <span className="text-white/60 font-semibold">{totalHours.toFixed(1)} unbilled hours</span> are fully captured.
+                At <span className="text-white/60 font-semibold">${hourlyRate}/hr</span>, capturing this week&apos;s <span className="text-white/60 font-semibold">{totalHours.toFixed(1)} unbilled hours</span> scales to a significant monthly impact.
               </p>
             </div>
 
@@ -84,7 +84,7 @@ export function BillingInsightsDashboard({
               <p className="text-xs font-semibold text-white/40 tracking-wider uppercase">
                 Projected Annual Recovery
               </p>
-              <p className="mt-2 text-3xl font-black text-rose-400">
+              <p className="mt-2 text-3xl font-black text-emerald-400">
                 {formatCurrency(potentialRevenue * 52)}
               </p>
               <p className="mt-1.5 text-xs text-white/40 leading-relaxed">

@@ -10,7 +10,7 @@ export async function generateCloudinarySignature(folder = "axiode-profiles") {
   const apiSecret = process.env.CLOUDINARY_API_SECRET
 
   if (!cloudName || !apiKey || !apiSecret) {
-    throw new Error("Cloudinary credentials are not configured in .env.local.")
+    throw new Error("Cloudinary credentials are not configured")
   }
 
   const timestamp = Math.floor(Date.now() / 1000).toString()

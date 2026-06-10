@@ -1,3 +1,5 @@
+export const revalidate = 60
+
 import { getSession } from "@/lib/auth/helpers"
 import { redirect, notFound } from "next/navigation"
 import Link from "next/link"

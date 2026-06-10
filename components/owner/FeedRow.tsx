@@ -14,6 +14,8 @@ type FeedRowData = {
   startedAt: Date
   endedAt: Date
   isLive: boolean
+  isMicro?: boolean
+  isOffHours?: boolean
 }
 
 function getInitials(name: string | null): string {
@@ -35,6 +37,24 @@ function timeAgo(date: Date): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   return `${days}d ago`
+}
+
+function formatTimeRange(start: Date, end: Date): string {
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    }).toLowerCase();
+  };
+  
+  const formatDate = (date: Date) => {
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  return `${formatDate(start)} • ${formatTime(start)} - ${formatTime(end)}`;
 }
 
 export function FeedRow({ row }: { row: FeedRowData }) {
@@ -75,11 +95,26 @@ export function FeedRow({ row }: { row: FeedRowData }) {
           >
             {row.source}
           </span>
+          {row.isMicro && (
+            <Badge variant="outline" className="text-[10px] h-5 border-rose-500/30 text-rose-400 bg-rose-500/10">
+              Micro
+            </Badge>
+          )}
+          {row.isOffHours && (
+            <Badge variant="outline" className="text-[10px] h-5 border-indigo-500/30 text-indigo-400 bg-indigo-500/10">
+              Off Hours
+            </Badge>
+          )}
         </div>
       </div>
 
-      <div className="text-xs text-muted-foreground shrink-0 text-right">
-        {timeAgo(new Date(row.endedAt))}
+      <div className="flex flex-col items-end gap-1 shrink-0 text-right" suppressHydrationWarning>
+        <div className="text-xs text-muted-foreground" suppressHydrationWarning>
+          {timeAgo(new Date(row.endedAt))}
+        </div>
+        <div className="text-[10px] text-muted-foreground/50 font-medium" suppressHydrationWarning>
+          {formatTimeRange(new Date(row.startedAt), new Date(row.endedAt))}
+        </div>
       </div>
     </div>
   )

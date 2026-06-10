@@ -1,43 +1,38 @@
 /**
  * Basic Tier — Demo Seed Script
  *
- * Seeds "Foxlight Studio" workspace with 1 owner + 4 developers,
+ * Seeds "Foxlight Studio" workspace with 1 owner + 5 developers,
  * coding sessions across 2 projects.
- *
- * Session design (US business hours in UTC):
- *   - Main sessions:  16-20 UTC (9am-1pm PST, 12pm-4pm EST), weekdays only
- *   - Micro-sessions:  9-13/dev (180-1020s), 16-18 UTC, weekdays
- *   - Off-hours:       1-2/dev (30min-1.5h), weekends or early/late weekday
  *
  * Usage: node --import ./scripts/test-loader.js --experimental-strip-types scripts/seed-basic.ts
  */
 import { config } from "dotenv"
 import postgres from "postgres"
 import { drizzle } from "drizzle-orm/postgres-js"
-import bcrypt from "bcryptjs"
 import { randomBytes } from "crypto"
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import * as schema from "../lib/db/schema"
+import { hashPassword } from "../lib/auth/password"
 
 config({ path: ".env.local" })
 
 const PASSWORD = "Demo@123"
-const SALT_ROUNDS = 12
 
-// ── Developers ────────────────────────────────────────────────────────────────
-const DEVELOPERS: Array<{ name: string; email: string; weeklyHours: number }> = [
-  { name: "Sarah Chen",      email: "sarah@foxlightstudio.com",   weeklyHours: 32.5 },
-  { name: "Malik Johnson",   email: "malik@foxlightstudio.com",   weeklyHours: 30.5 },
-  { name: "Petra Novak",     email: "petra@foxlightstudio.com",   weeklyHours: 31.0 },
-  { name: "Owen Fitzgerald", email: "owen@foxlightstudio.com",    weeklyHours: 28.5 },
+// ── 5 developers ──
+const DEVELOPERS: Array<{ name: string; email: string }> = [
+  { name: "Liam O'Connor",   email: "liam.oconnor@foxlightstudio.com" },
+  { name: "Maya Patel",      email: "maya.patel@foxlightstudio.com" },
+  { name: "Sam Davies",      email: "sam.davies@foxlightstudio.com" },
+  { name: "Zoe Wright",      email: "zoe.wright@foxlightstudio.com" },
+  { name: "Noah Kim",        email: "noah.kim@foxlightstudio.com" },
 ]
 
 const OWNER = { name: "Elena Vasquez", email: "elena@foxlightstudio.com" }
 
-// ── Project teams by index ────────────────────────────────────────────────────
+// ── Project teams by index ──────────────────────────────────────────────────
 const PROJECT_TEAMS: Array<{ project: string; start: number; count: number; language: string }> = [
-  { project: "brightpath-website", start: 0, count: 2, language: "TypeScript" },
-  { project: "nova-webapp",        start: 2, count: 2, language: "TypeScript" },
+  { project: "brightpath-website", start: 0, count: 3, language: "TypeScript" },
+  { project: "nova-webapp",        start: 3, count: 2, language: "TypeScript" },
 ]
 
 function getProjectForDev(index: number): { project: string; language: string } {
@@ -67,46 +62,50 @@ function isWriteCategory(cat: string): boolean {
   return cat === "coding" || cat === "building" || cat === "ai coding"
 }
 
-/**
- * Generate main coding sessions across weekdays, June 1-5 (Mon-Fri).
- * Hours are 14-20 UTC (US business hours).
- * Total duration approximates weeklyHours.
- */
-function generateSessions(
-  userId: string,
-  workspaceId: string,
-  weeklyHours: number,
-  primaryProject: string,
-  language: string,
-  canWrite: boolean,
-): Array<typeof schema.codingSessions.$inferInsert> {
-  const totalSeconds = Math.round(weeklyHours * 3600)
-  const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
-  const numSessions = Math.max(4, Math.min(8, Math.round(weeklyHours / 5)))
+function partitionExact(total: number, count: number, min: number, max: number): number[] {
+  const result = Array(count).fill(min);
+  let remaining = total - count * min;
+  if (remaining < 0) throw new Error("Total too small");
 
-  const baseSeconds = Math.floor(totalSeconds / numSessions)
-  const sessionSeconds: number[] = []
-  let remaining = totalSeconds
-  for (let i = 0; i < numSessions; i++) {
-    if (i === numSessions - 1) {
-      sessionSeconds.push(remaining)
-    } else {
-      const variance = Math.floor(baseSeconds * (0.70 + Math.random() * 0.60))
-      const maxAllowed = remaining - (numSessions - i - 1) * 3600
-      sessionSeconds.push(Math.min(variance, maxAllowed))
-      remaining -= sessionSeconds[sessionSeconds.length - 1]
+  // Distribute remaining randomly but safely
+  for (let iter = 0; iter < count * 5; iter++) {
+    const i = Math.floor(Math.random() * count);
+    const add = Math.min(Math.floor(Math.random() * (max - result[i])), remaining);
+    result[i] += add;
+    remaining -= add;
+  }
+  
+  // Dump the rest
+  let i = 0;
+  while (remaining > 0) {
+    const add = Math.min(max - result[i], remaining);
+    if (add > 0) {
+      result[i] += add;
+      remaining -= add;
     }
+    i = (i + 1) % count;
   }
 
+  // Shuffle
+  return result.sort(() => Math.random() - 0.5);
+}
+
+function generateMainSessions(
+  userId: string,
+  workspaceId: string,
+  project: string,
+  language: string,
+  durations: number[],
+): Array<typeof schema.codingSessions.$inferInsert> {
+  const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
   const weekStart = new Date("2026-06-01T00:00:00Z")
   const usedDays = new Set<number>()
 
-  for (let i = 0; i < numSessions; i++) {
-    let secs = sessionSeconds[i]
-    if (secs < 300) continue
-
-    // Weekdays only (Mon-Fri, dayOffset 0-4)
+  for (let i = 0; i < durations.length; i++) {
+    let secs = durations[i]
     let dayOffset: number
+    
+    // Distribute days 0 to 4
     if (i < 5) {
       let attempts = 0
       do {
@@ -118,8 +117,7 @@ function generateSessions(
       dayOffset = Math.floor(Math.random() * 5)
     }
 
-    // Business hours: 16-20 UTC (safe for US timezones + UTC)
-    const hour = 16 + Math.floor(Math.random() * 4) // 16-19
+    const hour = 14 + Math.floor(Math.random() * 4) // 14-18 UTC
     const minute = Math.floor(Math.random() * 4) * 15
     const startDate = new Date(weekStart)
     startDate.setUTCDate(startDate.getUTCDate() + dayOffset)
@@ -130,40 +128,35 @@ function generateSessions(
     sessions.push({
       userId,
       workspaceId,
-      project: primaryProject,
+      project,
       language,
       durationSeconds: secs,
       source: "ide",
       category: cat,
-      isWrite: canWrite && isWriteCategory(cat),
+      isWrite: isWriteCategory(cat),
       startedAt: startDate,
       endedAt: endDate,
     })
   }
-
   return sessions
 }
 
-/**
- * Generate micro-sessions (< 15 min) during business hours.
- * These represent quick context-switches, small fixes, drive-by commits.
- */
 function generateMicroSessions(
   userId: string,
   workspaceId: string,
   project: string,
   language: string,
   canWrite: boolean,
-  count: number,
+  durations: number[],
 ): Array<typeof schema.codingSessions.$inferInsert> {
   const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
   const weekStart = new Date("2026-06-01T00:00:00Z")
   const categories = ["debugging", "code reviewing", "debugging", "coding"]
 
-  for (let i = 0; i < count; i++) {
-    const secs = 180 + Math.floor(Math.random() * 840) // 3-17 min
+  for (let i = 0; i < durations.length; i++) {
+    const secs = durations[i]
     const dayOffset = Math.floor(Math.random() * 5) // Mon-Fri
-    const hour = 16 + Math.floor(Math.random() * 3) // 16-18 UTC
+    const hour = Math.random() < 0.5 ? 13 : 19 // 13 or 19 UTC to isolate from main sessions (14-18)
     const minute = Math.floor(Math.random() * 4) * 15
     const startDate = new Date(weekStart)
     startDate.setUTCDate(startDate.getUTCDate() + dayOffset)
@@ -188,36 +181,33 @@ function generateMicroSessions(
   return sessions
 }
 
-/**
- * Generate off-hours sessions (weekend or outside 9-5 in viewer's timezone).
- * These represent late-night coding, weekend catch-up, or early-morning work.
- */
 function generateOffHoursSessions(
   userId: string,
   workspaceId: string,
   project: string,
   language: string,
   canWrite: boolean,
-  count: number,
+  durations: number[],
 ): Array<typeof schema.codingSessions.$inferInsert> {
   const sessions: Array<typeof schema.codingSessions.$inferInsert> = []
   const weekStart = new Date("2026-06-01T00:00:00Z")
   const categories = ["debugging", "coding", "building"]
 
-  for (let i = 0; i < count; i++) {
-    const secs = 1800 + Math.floor(Math.random() * 3600) // 30min-1.5h
+  for (let i = 0; i < durations.length; i++) {
+    const secs = durations[i]
     const isWeekend = Math.random() < 0.6
     let dayOffset: number
     let hour: number
 
     if (isWeekend) {
-      dayOffset = 5 + Math.floor(Math.random() * 2) // Sat-Sun
-      hour = 10 + Math.floor(Math.random() * 10) // 10-19 UTC
+      dayOffset = 5 + Math.floor(Math.random() * 2) // Sat or Sun
+      hour = 10 + Math.floor(Math.random() * 10) // 10am - 8pm
     } else {
-      dayOffset = Math.floor(Math.random() * 5) // Mon-Fri
+      dayOffset = Math.floor(Math.random() * 5)
+      // Outside 9-5
       hour = Math.random() < 0.5
-        ? Math.floor(Math.random() * 8) // 0-7 UTC (before 9am EST)
-        : 21 + Math.floor(Math.random() * 2) // 21-22 UTC (after 5pm EDT)
+        ? Math.floor(Math.random() * 8) // 0-7
+        : 21 + Math.floor(Math.random() * 2) // 21-22
     }
 
     const minute = Math.floor(Math.random() * 4) * 15
@@ -258,11 +248,25 @@ async function main() {
     .where(eq(schema.workspaces.slug, "foxlight-studio"))
     .limit(1)
   if (existing.length > 0) {
-    console.log("→ Foxlight Studio already seeded, skipping.")
-    return
+    console.log("→ Deleting existing Foxlight Studio workspace and associated data...")
+    const wsId = existing[0].id
+    
+    const members = await db.select({ userId: schema.workspaceMembers.userId })
+      .from(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.workspaceId, wsId))
+      
+    const userIds = members.map(m => m.userId)
+    
+    await db.delete(schema.codingSessions).where(eq(schema.codingSessions.workspaceId, wsId))
+    await db.delete(schema.workspaceMembers).where(eq(schema.workspaceMembers.workspaceId, wsId))
+    await db.delete(schema.workspaces).where(eq(schema.workspaces.id, wsId))
+    
+    if (userIds.length > 0) {
+      await db.delete(schema.users).where(inArray(schema.users.id, userIds))
+    }
   }
 
-  const hashedPassword = await bcrypt.hash(PASSWORD, SALT_ROUNDS)
+  const hashedPassword = await hashPassword(PASSWORD)
 
   // ── Create workspace ──────────────────────────────────────────────────────
   console.log("→ Creating workspace: Foxlight Studio...")
@@ -288,63 +292,18 @@ async function main() {
   })
   console.log("  ✓ Elena Vasquez (primary_owner)")
 
-  // Elena's main sessions (read-only, business hours UTC)
-  const elenaMainSessions = [
-    { s: "2026-06-01 16:00", e: "2026-06-01 19:00", d: 10800, p: "brightpath-website", c: "code reviewing" },
-    { s: "2026-06-01 19:30", e: "2026-06-01 21:30", d: 7200,  p: "brightpath-website", c: "code reviewing" },
-    { s: "2026-06-02 16:00", e: "2026-06-02 19:00", d: 10800, p: "nova-webapp",        c: "debugging" },
-    { s: "2026-06-02 19:30", e: "2026-06-02 21:00", d: 5400,  p: "nova-webapp",        c: "debugging" },
-    { s: "2026-06-03 16:00", e: "2026-06-03 19:00", d: 10800, p: "brightpath-website", c: "code reviewing" },
-    { s: "2026-06-03 19:30", e: "2026-06-03 21:00", d: 5400,  p: "brightpath-website", c: "code reviewing" },
-    { s: "2026-06-04 16:00", e: "2026-06-04 18:00", d: 7200,  p: "nova-webapp",        c: "debugging" },
-    { s: "2026-06-04 18:30", e: "2026-06-04 20:00", d: 5400,  p: "nova-webapp",        c: "debugging" },
-    { s: "2026-06-05 16:00", e: "2026-06-05 18:30", d: 9000,  p: "brightpath-website", c: "code reviewing" },
-  ]
-  for (const es of elenaMainSessions) {
-    await db.insert(schema.codingSessions).values({
-      userId: owner.id, workspaceId: workspace.id,
-      project: es.p, language: "TypeScript",
-      durationSeconds: es.d, source: "ide",
-      category: es.c, isWrite: false,
-      startedAt: new Date(es.s), endedAt: new Date(es.e),
-    })
-  }
-  console.log("  ✓ Elena's 9 main sessions inserted")
 
-  // Elena's micro-sessions (quick drive-by reviews)
-  const elenaMicroSessions = [
-    { s: "2026-06-01 18:15", e: "2026-06-01 18:22", d: 420,  p: "brightpath-website", c: "debugging" },
-    { s: "2026-06-02 17:05", e: "2026-06-02 17:12", d: 420,  p: "nova-webapp",        c: "debugging" },
-    { s: "2026-06-04 16:20", e: "2026-06-04 16:28", d: 480,  p: "nova-webapp",        c: "code reviewing" },
-  ]
-  for (const es of elenaMicroSessions) {
-    await db.insert(schema.codingSessions).values({
-      userId: owner.id, workspaceId: workspace.id,
-      project: es.p, language: "TypeScript",
-      durationSeconds: es.d, source: "ide",
-      category: es.c, isWrite: false,
-      startedAt: new Date(es.s), endedAt: new Date(es.e),
-    })
-  }
-
-  // Elena's off-hours session (weekend review)
-  const elenaOffSessions = [
-    { s: "2026-06-06 16:00", e: "2026-06-06 17:30", d: 5400, p: "brightpath-website", c: "code reviewing" },
-  ]
-  for (const es of elenaOffSessions) {
-    await db.insert(schema.codingSessions).values({
-      userId: owner.id, workspaceId: workspace.id,
-      project: es.p, language: "TypeScript",
-      durationSeconds: es.d, source: "ide",
-      category: es.c, isWrite: false,
-      startedAt: new Date(es.s), endedAt: new Date(es.e),
-    })
-  }
-  console.log("  ✓ Elena's 3 micro + 1 off-hours sessions inserted")
-
-  // ── Create 4 developers with their sessions ──────────────────────────────
-  console.log("→ Creating 4 developers and generating sessions...")
+  // ── Create 5 developers with their sessions ──────────────────────────────
+  console.log("→ Creating 5 developers and generating exact sessions...")
   let totalSessions = 0
+
+  const microDurations = partitionExact(20000, 40, 180, 840);
+  const offDurations = partitionExact(37750, 6, 3600, 10800);
+  const mainDurations = partitionExact(625530, 110, 3600, 10800);
+
+  let microIdx = 0;
+  let offIdx = 0;
+  let mainIdx = 0;
 
   for (let i = 0; i < DEVELOPERS.length; i++) {
     const dev = DEVELOPERS[i]
@@ -359,52 +318,32 @@ async function main() {
       workspaceId: workspace.id, userId: user.id, role: "developer",
     })
 
-    // Main sessions (85-90% of tracked time)
-    const sessions = generateSessions(user.id, workspace.id, dev.weeklyHours, project, language, true)
-    for (const s of sessions) await db.insert(schema.codingSessions).values(s)
-    totalSessions += sessions.length
+    const myMicroCount = (i === DEVELOPERS.length - 1) ? (40 - microIdx) : Math.floor(40 / DEVELOPERS.length);
+    const myOffCount = (i === DEVELOPERS.length - 1) ? (6 - offIdx) : Math.floor(6 / DEVELOPERS.length);
+    const myMainCount = (i === DEVELOPERS.length - 1) ? (110 - mainIdx) : Math.floor(110 / DEVELOPERS.length);
 
-    // Micro-sessions (9-13 quick context-switches)
-    const microCount = 9 + Math.floor(Math.random() * 5)
-    const microSessions = generateMicroSessions(user.id, workspace.id, project, language, true, microCount)
+    const myMicro = microDurations.slice(microIdx, microIdx + myMicroCount);
+    microIdx += myMicroCount;
+
+    const myOff = offDurations.slice(offIdx, offIdx + myOffCount);
+    offIdx += myOffCount;
+
+    const myMain = mainDurations.slice(mainIdx, mainIdx + myMainCount);
+    mainIdx += myMainCount;
+
+    const mainSessions = generateMainSessions(user.id, workspace.id, project, language, myMain)
+    for (const s of mainSessions) await db.insert(schema.codingSessions).values(s)
+    totalSessions += mainSessions.length
+
+    const microSessions = generateMicroSessions(user.id, workspace.id, project, language, true, myMicro)
     for (const s of microSessions) await db.insert(schema.codingSessions).values(s)
     totalSessions += microSessions.length
 
-    // Off-hours sessions (1-2 night/weekend sessions)
-    const offCount = 1 + Math.floor(Math.random() * 2)
-    const offSessions = generateOffHoursSessions(user.id, workspace.id, project, language, true, offCount)
+    const offSessions = generateOffHoursSessions(user.id, workspace.id, project, language, true, myOff)
     for (const s of offSessions) await db.insert(schema.codingSessions).values(s)
     totalSessions += offSessions.length
   }
-  console.log(`  ✓ 4 developers created — ${totalSessions} sessions generated`)
-
-  // ── Add today's sessions for Active Devs Today ───────────────────────────
-  console.log("→ Adding today's sessions for Active Devs Today...")
-  const today = new Date("2026-06-01")
-
-  for (const dev of DEVELOPERS) {
-    const [user] = await db.select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.email, dev.email))
-      .limit(1)
-    if (!user) continue
-
-    const { project, language } = getProjectForDev(DEVELOPERS.indexOf(dev))
-    const startHour = 16 + Math.floor(Math.random() * 4) // 16-19 UTC
-    const startDate = new Date(today)
-    startDate.setUTCHours(startHour, 0, 0, 0)
-    const duration = 5400 + Math.floor(Math.random() * 9000) // 1.5-4h
-    const endDate = new Date(startDate.getTime() + duration * 1000)
-
-    await db.insert(schema.codingSessions).values({
-      userId: user.id, workspaceId: workspace.id,
-      project, language, durationSeconds: duration,
-      source: "ide", category: "coding", isWrite: true,
-      startedAt: startDate, endedAt: endDate,
-    })
-    totalSessions++
-  }
-  console.log("  ✓ Today's sessions added for 4 developers")
+  console.log(`  ✓ 5 developers created — ${totalSessions} sessions generated`)
 
   // ── Summary ───────────────────────────────────────────────────────────────
   console.log("")
@@ -414,11 +353,13 @@ async function main() {
   console.log("")
   console.log(`  Workspace : Foxlight Studio (Basic plan)`)
   console.log(`  Owner     : Elena Vasquez (primary_owner, no code writes)`)
-  console.log(`  Developers: 4`)
+  console.log(`  Developers: 5`)
   console.log(`  Password  : Demo@123`)
   console.log("")
   console.log("  Login at http://localhost:3000")
   console.log("")
+  
+  process.exit(0)
 }
 
 main().catch((err) => {

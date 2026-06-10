@@ -1,3 +1,5 @@
+export const revalidate = 60
+
 import { getSession } from "@/lib/auth/helpers"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
@@ -8,7 +10,7 @@ import { formatDuration } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BillingInsightsDashboard } from "@/components/owner/BillingInsightsDashboard"
 import { cookies } from "next/headers"
-
+import Link from "next/link"
 const DEMO_WORKSPACE_SLUGS = new Set([
   "foxlight-studio",
   "wavelength-labs",
@@ -69,36 +71,18 @@ export default async function InsightsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Week-over-Week
+              Avg Daily Leak per Dev
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {insights.weekOverWeekChange !== null ? (
-              <>
-                <p
-                  className={`text-3xl font-bold ${
-                    insights.weekOverWeekChange >= 0
-                      ? "text-emerald-500"
-                      : "text-red-500"
-                  }`}
-                >
-                  {insights.weekOverWeekChange >= 0 ? "+" : ""}
-                  {insights.weekOverWeekChange}%
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {insights.weekOverWeekChange >= 0
-                    ? "Increase from last week"
-                    : "Decrease from last week"}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-3xl font-bold text-muted-foreground">—</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Need another week of data
-                </p>
-              </>
-            )}
+            <p className="text-3xl font-bold text-rose-500">
+              {insights.thisWeek.activeDevs > 0
+                ? formatDuration(Math.round(totalHighRiskSeconds / insights.thisWeek.activeDevs / 7))
+                : "—"}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Daily unbilled high-risk hours
+            </p>
           </CardContent>
         </Card>
 
@@ -115,36 +99,42 @@ export default async function InsightsPage() {
         </Card>
       </div>
 
-      <h2 className="text-xl font-bold tracking-tight">High-Risk Unbilled Hours</h2>
+      <h2 className="text-xl font-bold tracking-tight">High-Risk Unbilled Hours This week</h2>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="border-amber-500/20">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Micro-sessions</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <p className="text-3xl font-bold">{insights.microSessions.count}</p>
-            <p className="text-sm text-muted-foreground">
-              {formatDuration(insights.microSessions.totalSeconds)} of sub-15-min
-              coding bursts. Manual trackers miss 90% of these.
-            </p>
-          </CardContent>
-        </Card>
+        <Link href="/team/feed?filter=micro" className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
+          <Card className="border-amber-500/20 h-full group-hover:border-amber-500/40 transition-colors cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-sm font-medium">Micro-sessions</CardTitle>
+              <span className="text-xs text-muted-foreground group-hover:text-amber-500 transition-colors">See details &rarr;</span>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <p className="text-3xl font-bold">{insights.microSessions.count}</p>
+              <p className="text-sm text-muted-foreground">
+                {formatDuration(insights.microSessions.totalSeconds)} of sub-15-min
+                coding bursts. Manual trackers miss 90% of these.
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card className="border-amber-500/20">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Off-hours Work</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <p className="text-3xl font-bold">
-              {formatDuration(insights.offHoursWork.totalSeconds)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {insights.offHoursWork.count} sessions logged outside 9–5 or on
-              weekends. Are your devs invoicing for these?
-            </p>
-          </CardContent>
-        </Card>
+        <Link href="/team/feed?filter=off-hours" className="group block transition-transform hover:scale-[1.01] active:scale-[0.99]">
+          <Card className="border-amber-500/20 h-full group-hover:border-amber-500/40 transition-colors cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+              <CardTitle className="text-sm font-medium">Off-hours Work</CardTitle>
+              <span className="text-xs text-muted-foreground group-hover:text-amber-500 transition-colors">See details &rarr;</span>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <p className="text-3xl font-bold">
+                {formatDuration(insights.offHoursWork.totalSeconds)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {insights.offHoursWork.count} sessions logged outside 9–5 or on
+                weekends. Are your devs invoicing for these?
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       <Card className="border-primary/20 bg-primary/[0.03]">
