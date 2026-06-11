@@ -20,21 +20,34 @@ export function formatDuration(seconds: number, includeSeconds = true): string {
   return parts.join(" ")
 }
 
-export function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date)
+const defaultDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+})
+
+export function formatDate(date: Date | string | number): string {
+  const d = new Date(date)
+  return defaultDateFormatter.format(d)
 }
 
+// Memoised timezone validator — creating Intl.DateTimeFormat just to validate is
+// moderately expensive and called on every DB query that takes a timezone argument.
+// The set of timezones seen at runtime is tiny (one per user session), so a Map is fine.
+const _tzCache = new Map<string, boolean>()
+
 export function isValidTimezone(tz: string): boolean {
+  const cached = _tzCache.get(tz)
+  if (cached !== undefined) return cached
+  let valid: boolean
   try {
     Intl.DateTimeFormat(undefined, { timeZone: tz })
-    return true
+    valid = true
   } catch {
-    return false
+    valid = false
   }
+  _tzCache.set(tz, valid)
+  return valid
 }
 
 export function groupSessions<
@@ -45,39 +58,44 @@ export function groupSessions<
     language?: string | null
   }
 >(sessions: T[], gapMinutesThreshold = 30): T[] {
-  const grouped: T[] = []
+  const grouped: (T & { _endTimeMs: number })[] = []
+  
+  // Track the most recent session reference per user+project to avoid O(N^2) inner loops
+  const lastSessionMap = new Map<string, T & { _endTimeMs: number }>()
 
   for (const session of sessions) {
-    let merged = false
+    const userId = 'userId' in session ? String(session.userId) : 'default'
+    const project = session.project ?? 'null'
+    const key = `${userId}:${project}`
+    
+    const lastSession = lastSessionMap.get(key)
+    const sessionStartMs = new Date(session.startedAt).getTime()
+    const sessionEndMs = sessionStartMs + session.durationSeconds * 1000
 
-    for (let i = grouped.length - 1; i >= 0; i--) {
-      const g = grouped[i]
-      const sameProject = g.project === session.project
-      const sameUser = ('userId' in g && 'userId' in session) 
-        ? g.userId === session.userId 
-        : true
+    if (lastSession) {
+      const gStartMs = new Date(lastSession.startedAt).getTime()
+      const gapMinutes = (gStartMs - sessionEndMs) / (1000 * 60)
 
-      if (sameProject && sameUser) {
-        const gStart = new Date(g.startedAt).getTime()
-        const sEnd = new Date(session.startedAt).getTime() + session.durationSeconds * 1000
-        const gapMinutes = (gStart - sEnd) / (1000 * 60)
-
-        if (gapMinutes <= gapMinutesThreshold) {
-          g.durationSeconds += session.durationSeconds
-          g.startedAt = session.startedAt
-          if (!g.language && session.language) g.language = session.language
-          merged = true
+      if (gapMinutes <= gapMinutesThreshold) {
+        // Merge into the existing grouped session
+        lastSession.durationSeconds += session.durationSeconds
+        lastSession.startedAt = session.startedAt
+        lastSession._endTimeMs = Math.max(lastSession._endTimeMs, sessionEndMs)
+        if (!lastSession.language && session.language) {
+          lastSession.language = session.language
         }
-        break
+        continue
       }
     }
 
-    if (!merged) {
-      grouped.push({ ...session })
-    }
+    // If not merged, add as a new group
+    const newGroup = { ...session, _endTimeMs: sessionEndMs }
+    grouped.push(newGroup)
+    lastSessionMap.set(key, newGroup)
   }
 
-  return grouped.sort(
-    (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-  )
+  // Remove the temporary _endTimeMs property and sort
+  return grouped
+    .map(({ _endTimeMs, ...rest }) => rest as unknown as T)
+    .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
 }

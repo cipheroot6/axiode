@@ -29,6 +29,26 @@ import { formatDuration, formatDate, groupSessions } from "@/lib/utils"
 import { subDays } from "date-fns"
 import { SessionDetailPopover } from "@/components/sessions/SessionDetailPopover"
 
+import { unstable_cache } from "next/cache"
+
+const getCachedDashboardData = unstable_cache(
+  async (userId: string, sessionsLimit: number, timezone: string) => {
+    const [streak, heatmapData, recentSessions, aiStats] = await Promise.all([
+      getCodingStreak(userId, timezone),
+      getActivityHeatmap(userId, 365, timezone),
+      db.query.codingSessions.findMany({
+        where: eq(codingSessions.userId, userId),
+        orderBy: [desc(codingSessions.startedAt)],
+        limit: sessionsLimit * 5,
+      }).then((sessions) => groupSessions(sessions).slice(0, sessionsLimit)),
+      getAICodingStats(userId, 7),
+    ])
+    return { streak, heatmapData, recentSessions, aiStats }
+  },
+  ['dashboard-data'],
+  { revalidate: 60, tags: ['dashboard'] }
+)
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -51,17 +71,17 @@ export default async function DashboardPage({
   const cookieStore = await cookies()
   const timezone = cookieStore.get("x-timezone")?.value || "UTC"
 
-  const [streak, heatmapData, recentSessions, aiStats] =
-    await Promise.all([
-      getCodingStreak(userId, timezone),
-      getActivityHeatmap(userId, 365, timezone),
-      db.query.codingSessions.findMany({
-        where: eq(codingSessions.userId, userId),
-        orderBy: [desc(codingSessions.startedAt)],
-        limit: sessionsLimit * 5,
-      }).then((sessions) => groupSessions(sessions).slice(0, sessionsLimit)),
-      getAICodingStats(userId, 7),
-    ])
+  const cachedData = await getCachedDashboardData(userId, sessionsLimit, timezone)
+  const streak = cachedData.streak
+  const heatmapData = cachedData.heatmapData
+  const aiStats = cachedData.aiStats
+
+  // Restore Date objects from cache serialization
+  const recentSessions = cachedData.recentSessions.map((s) => ({
+    ...s,
+    startedAt: new Date(s.startedAt),
+    endedAt: new Date(s.endedAt)
+  }))
 
   const weekAgo = subDays(new Date(), 7)
   const weeklyTotalSeconds = heatmapData

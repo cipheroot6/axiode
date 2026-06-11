@@ -50,6 +50,7 @@ export function Navbar() {
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               className="text-sm text-white/50 transition-colors hover:text-white"
             >
               {link.label}

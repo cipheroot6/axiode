@@ -1,10 +1,11 @@
+import { unstable_cache } from "next/cache"
 import { db } from "@/lib/db"
 import { codingSessions } from "@/lib/db/schema"
 import { eq, and, gte, sql } from "drizzle-orm"
 import { subDays } from "date-fns"
 import { isValidTimezone } from "@/lib/utils"
 
-export async function getActivityHeatmap(userId: string, days: number, timezone: string = "UTC"): Promise<{ date: string; totalSeconds: number }[]> {
+async function _getActivityHeatmap(userId: string, days: number, timezone: string = "UTC"): Promise<{ date: string; totalSeconds: number }[]> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
@@ -26,7 +27,7 @@ export async function getActivityHeatmap(userId: string, days: number, timezone:
   return sessions as { date: string; totalSeconds: number }[]
 }
 
-export async function getLanguageBreakdown(userId: string, days: number) {
+async function _getLanguageBreakdown(userId: string, days: number) {
   const since = subDays(new Date(), days)
 
   const breakdown = await db
@@ -47,14 +48,20 @@ export async function getLanguageBreakdown(userId: string, days: number) {
   return breakdown
 }
 
-export async function getCodingStreak(userId: string, timezone: string = "UTC"): Promise<number> {
+async function _getCodingStreak(userId: string, timezone: string = "UTC"): Promise<number> {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
+  const since = subDays(new Date(), 365)
 
   const sessions = await db
     .select({ date: tzExpr })
     .from(codingSessions)
-    .where(eq(codingSessions.userId, userId))
+    .where(
+      and(
+        eq(codingSessions.userId, userId),
+        gte(codingSessions.startedAt, since)
+      )
+    )
     .groupBy(tzExpr)
     .orderBy(sql`${tzExpr} DESC`)
     .limit(365)
@@ -89,7 +96,7 @@ export async function getCodingStreak(userId: string, timezone: string = "UTC"):
   return streak
 }
 
-export async function getProjectBreakdown(userId: string, days: number) {
+async function _getProjectBreakdown(userId: string, days: number) {
   const since = subDays(new Date(), days)
 
   const breakdown = await db
@@ -140,8 +147,9 @@ export async function getSessionsForExport(
     .orderBy(codingSessions.startedAt)
 }
 
-export async function getMicroSessions(workspaceId: string) {
+async function _getMicroSessions(workspaceId: string, days: number = 7) {
   const MICRO_SESSION_THRESHOLD_SECONDS = 15 * 60
+  const since = subDays(new Date(), days)
 
   const rows = await db
     .select({
@@ -152,6 +160,7 @@ export async function getMicroSessions(workspaceId: string) {
     .where(
       and(
         eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, since),
         sql`duration_seconds < ${MICRO_SESSION_THRESHOLD_SECONDS}`,
         sql`duration_seconds > 0`
       )
@@ -165,7 +174,7 @@ export async function getMicroSessions(workspaceId: string) {
 
 // ─── AI & Editor Context Queries ───────────────────────────────────────────────
 
-export async function getAICodingStats(userId: string, days: number) {
+async function _getAICodingStats(userId: string, days: number) {
   const since = subDays(new Date(), days)
 
   const [stats] = await db
@@ -214,7 +223,7 @@ export async function getAICodingStats(userId: string, days: number) {
   }
 }
 
-export async function getAITrend(userId: string, days: number, timezone: string = "UTC") {
+async function _getAITrend(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE '${safeTimezone}')`)
@@ -242,7 +251,7 @@ export async function getAITrend(userId: string, days: number, timezone: string 
   }))
 }
 
-export async function getAgentBreakdown(userId: string, days: number) {
+async function _getAgentBreakdown(userId: string, days: number) {
   const since = subDays(new Date(), days)
 
   const rows = await db
@@ -269,7 +278,7 @@ export async function getAgentBreakdown(userId: string, days: number) {
   }))
 }
 
-export async function getEditorActivity(userId: string, days: number, timezone: string = "UTC") {
+async function _getEditorActivity(userId: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(ended_at AT TIME ZONE '${safeTimezone}')`)
@@ -342,8 +351,9 @@ export async function getEditorActivity(userId: string, days: number, timezone: 
   }
 }
 
-export async function getOffHoursWork(workspaceId: string, timezone: string = "UTC") {
+async function _getOffHoursWork(workspaceId: string, timezone: string = "UTC", days: number = 7) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+  const since = subDays(new Date(), days)
 
   const rows = await db
     .select({
@@ -354,6 +364,7 @@ export async function getOffHoursWork(workspaceId: string, timezone: string = "U
     .where(
       and(
         eq(codingSessions.workspaceId, workspaceId),
+        gte(codingSessions.startedAt, since),
         sql`(
           EXTRACT(DOW FROM started_at AT TIME ZONE ${safeTimezone}) IN (0, 6)
           OR EXTRACT(HOUR FROM started_at AT TIME ZONE ${safeTimezone}) < 9
@@ -368,16 +379,22 @@ export async function getOffHoursWork(workspaceId: string, timezone: string = "U
   }
 }
 
-export async function getTrialInsights(workspaceId: string, timezone: string = "UTC") {
+async function _getTrialInsights(workspaceId: string, timezone: string = "UTC", days: number = 7) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+  const since = subDays(new Date(), days)
 
   const [micro, offHours, devCountResult] = await Promise.all([
-    getMicroSessions(workspaceId),
-    getOffHoursWork(workspaceId, safeTimezone),
+    getMicroSessions(workspaceId, days),
+    getOffHoursWork(workspaceId, safeTimezone, days),
     db
       .select({ value: sql<number>`COUNT(DISTINCT user_id)` })
       .from(codingSessions)
-      .where(eq(codingSessions.workspaceId, workspaceId)),
+      .where(
+        and(
+          eq(codingSessions.workspaceId, workspaceId),
+          gte(codingSessions.startedAt, since)
+        )
+      ),
   ])
 
   const activeDevCount = Number(devCountResult[0]?.value ?? 0)
@@ -391,3 +408,16 @@ export async function getTrialInsights(workspaceId: string, timezone: string = "
     totalUnloggedHours,
   }
 }
+
+// --- Cached Exports ---
+export const getActivityHeatmap = unstable_cache(_getActivityHeatmap, ['getActivityHeatmap'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getLanguageBreakdown = unstable_cache(_getLanguageBreakdown, ['getLanguageBreakdown'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getCodingStreak = unstable_cache(_getCodingStreak, ['getCodingStreak'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getProjectBreakdown = unstable_cache(_getProjectBreakdown, ['getProjectBreakdown'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getMicroSessions = unstable_cache(_getMicroSessions, ['getMicroSessions'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getAICodingStats = unstable_cache(_getAICodingStats, ['getAICodingStats'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getAITrend = unstable_cache(_getAITrend, ['getAITrend'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getAgentBreakdown = unstable_cache(_getAgentBreakdown, ['getAgentBreakdown'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getEditorActivity = unstable_cache(_getEditorActivity, ['getEditorActivity'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getOffHoursWork = unstable_cache(_getOffHoursWork, ['getOffHoursWork'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getTrialInsights = unstable_cache(_getTrialInsights, ['getTrialInsights'], { revalidate: 60, tags: ['coding-sessions'] })

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache"
 import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
 import { eq, and, gte, sql, desc, lt, inArray, SQL, or } from "drizzle-orm"
@@ -6,7 +7,7 @@ import { isValidTimezone, groupSessions } from "@/lib/utils"
 
 // ─── Team Overview ───────────────────────────────────────────────────────────
 
-export async function getTeamOverview(workspaceId: string, days: number = 7) {
+async function _getTeamOverview(workspaceId: string, days: number = 7) {
   const since = subDays(new Date(), days)
   const recentThreshold = subDays(new Date(), 1)
 
@@ -136,7 +137,7 @@ export async function getTeamOverview(workspaceId: string, days: number = 7) {
 
 // Full profile for one dev — same data as the dev sees on their own pages
 // but fetched by the owner for any memberId in their workspace
-export async function getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC", sessionsLimit: number = 20) {
+async function _getDevProfile(workspaceId: string, userId: string, days: number, timezone: string = "UTC", sessionsLimit: number = 20) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
@@ -219,7 +220,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
         )
       )
       .orderBy(desc(codingSessions.startedAt))
-      .limit(sessionsLimit * 5)
+      .limit(sessionsLimit * 2)
       .then(sessions => groupSessions(sessions).slice(0, sessionsLimit)),
   ])
 
@@ -235,7 +236,7 @@ export async function getDevProfile(workspaceId: string, userId: string, days: n
 // ─── Project Command Center ──────────────────────────────────────────────────
 
 // All projects in the workspace with total hours, dev count, and last activity
-export async function getProjectSummaries(workspaceId: string, days: number) {
+async function _getProjectSummaries(workspaceId: string, days: number) {
   const since = subDays(new Date(), days)
 
   const rows = await db
@@ -267,7 +268,7 @@ export async function getProjectSummaries(workspaceId: string, days: number) {
 }
 
 // Drilldown for one project — which devs worked on it and when
-export async function getProjectDetail(workspaceId: string, project: string, days: number, timezone: string = "UTC") {
+async function _getProjectDetail(workspaceId: string, project: string, days: number, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), days)
   const tzExpr = sql.raw(`DATE(started_at AT TIME ZONE '${safeTimezone}')`)
@@ -332,7 +333,7 @@ export async function getProjectDetail(workspaceId: string, project: string, day
 
 // Most recent sessions across the whole team
 // Most recent sessions across the whole team
-export async function getActivityFeed(
+async function _getActivityFeed(
   workspaceId: string, 
   limit = 50, 
   filter: "all" | "high-risk" | "off-hours" | "micro" = "all", 
@@ -361,20 +362,22 @@ export async function getActivityFeed(
       )
     )
     .orderBy(desc(codingSessions.startedAt))
-    .limit(limit * 10)
+    .limit(limit * 3)
 
   let grouped = groupSessions(rows)
 
   const MICRO_THRESHOLD = 15 * 60
 
+  const offHoursFormatter = new Intl.DateTimeFormat("en-US", { 
+    timeZone: safeTimezone, 
+    hour: 'numeric', 
+    hourCycle: 'h23', 
+    weekday: 'short' 
+  })
+
   const isOffHours = (d: Date) => {
     try {
-      const parts = new Intl.DateTimeFormat("en-US", { 
-        timeZone: safeTimezone, 
-        hour: 'numeric', 
-        hourCycle: 'h23', 
-        weekday: 'short' 
-      }).formatToParts(d)
+      const parts = offHoursFormatter.formatToParts(d)
       const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
       const weekday = parts.find(p => p.type === 'weekday')?.value
       return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
@@ -411,7 +414,7 @@ export async function getActivityFeed(
 
 // Extends the existing trial insight queries for the permanent ROI screen
 // Shows owners what Axiode caught this week that would have been missed
-export async function getBillingInsights(workspaceId: string, timezone: string = "UTC") {
+async function _getBillingInsights(workspaceId: string, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), 7)
   const MICRO_THRESHOLD = 15 * 60 // 15 minutes in seconds
@@ -493,14 +496,16 @@ export async function getBillingInsights(workspaceId: string, timezone: string =
 
   let highRiskSeconds = 0
 
+  const offHoursFormatter = new Intl.DateTimeFormat("en-US", { 
+    timeZone: safeTimezone, 
+    hour: 'numeric', 
+    hourCycle: 'h23', 
+    weekday: 'short' 
+  })
+
   const isOffHours = (d: Date) => {
     try {
-      const parts = new Intl.DateTimeFormat("en-US", { 
-        timeZone: safeTimezone, 
-        hour: 'numeric', 
-        hourCycle: 'h23', 
-        weekday: 'short' 
-      }).formatToParts(d)
+      const parts = offHoursFormatter.formatToParts(d)
       const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
       const weekday = parts.find(p => p.type === 'weekday')?.value
       return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
@@ -605,3 +610,11 @@ export async function getReportData(
     notes: r.notes ?? "",
   }))
 }
+
+// --- Cached Exports ---
+export const getTeamOverview = unstable_cache(_getTeamOverview, ['getTeamOverview'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getDevProfile = unstable_cache(_getDevProfile, ['getDevProfile'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getProjectSummaries = unstable_cache(_getProjectSummaries, ['getProjectSummaries'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getProjectDetail = unstable_cache(_getProjectDetail, ['getProjectDetail'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getActivityFeed = unstable_cache(_getActivityFeed, ['getActivityFeed'], { revalidate: 60, tags: ['coding-sessions'] })
+export const getBillingInsights = unstable_cache(_getBillingInsights, ['getBillingInsights'], { revalidate: 60, tags: ['coding-sessions'] })
