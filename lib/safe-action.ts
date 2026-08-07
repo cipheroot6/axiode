@@ -42,19 +42,24 @@ export function safeAction<T, Args extends unknown[]>(
 ): (...args: Args) => Promise<ActionResult<T>> {
   return async (...args: Args): Promise<ActionResult<T>> => {
     try {
-      // Enforce a strict request payload size check (max 50KB) on arguments
-      // to protect the server from memory exhaustion / DoS attacks
-      try {
-        const payloadStr = JSON.stringify(args)
-        if (payloadStr.length > 50 * 1024) {
-          return {
-            success: false,
-            error: "Payload size limit exceeded (max 50KB).",
-            code: "PAYLOAD_TOO_LARGE",
+      // Payload size guard (max 50KB) — protects against accidental large client payloads.
+      // Measured per-arg with early exit: avoids allocating one giant concatenated string
+      // just to check its length, and GCs each arg string immediately after measurement.
+      const PAYLOAD_LIMIT = 50 * 1024
+      let totalSize = 0
+      for (const arg of args) {
+        try {
+          totalSize += JSON.stringify(arg).length
+          if (totalSize > PAYLOAD_LIMIT) {
+            return {
+              success: false,
+              error: "Payload size limit exceeded (max 50KB).",
+              code: "PAYLOAD_TOO_LARGE",
+            }
           }
+        } catch {
+          // Non-serializable argument — Zod will catch type errors downstream
         }
-      } catch (e) {
-        console.error("Failed to stringify safeAction arguments:", e)
       }
 
       const data = await fn(...args)
@@ -103,4 +108,3 @@ export function handleApiError(error: unknown): ActionResult<never> {
     error: "An unexpected error occurred",
   }
 }
-

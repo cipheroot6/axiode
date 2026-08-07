@@ -51,9 +51,7 @@ export function Hero() {
         </h1>
 
         <p className="animate-fade-in-up-delay-2 mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/40">
-          Axiode captures every billable minute silently inside your
-          developers&apos; IDE — no timesheets, no manual entry, no pushback.
-          The missing time gets captured before anyone has to remember it.
+          Agencies lose up to 33% of billable time to context switching. Axiode silently captures the lost minutes right inside your IDE—no timesheets, no pushback.
         </p>
 
         {/* Calculator */}
@@ -104,7 +102,7 @@ export function Hero() {
                   Enter team size and billing rate to see the breakdown
                 </p>
                 <p className="mt-1 text-[10px] text-white/20">
-                  Based on 26 minutes of untracked billable time per developer, per day
+                  Forget the 33% industry average. What if Axiode only catches a conservative 26 minutes of forgotten IDE work per day?
                 </p>
               </div>
             ) : (
@@ -113,7 +111,7 @@ export function Hero() {
                 <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                   <div>
                     <p className="text-xs font-semibold text-white/80">
-                      Daily leak per dev
+                      Conservative IDE leak
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
                       Each dev forgets 26 min on avg daily.
@@ -153,7 +151,7 @@ export function Hero() {
                 <div className="flex items-center justify-between bg-white/[0.02] -mx-4 -mb-4 rounded-b-xl border-t border-white/[0.08] p-4">
                   <div>
                     <p className="text-xs font-bold text-white">
-                      Axiode can save
+                      Minimum monthly revenue recovered
                     </p>
                     <p className="mt-0.5 text-[10px] text-white/40">
                       Total unbilled time saved for {parsedDevs} developers.

@@ -331,15 +331,20 @@ async function _getProjectDetail(workspaceId: string, project: string, days: num
 
 // ─── Activity Feed ───────────────────────────────────────────────────────────
 
-// Most recent sessions across the whole team
-// Most recent sessions across the whole team
+// Most recent sessions across the whole team, with optional risk-based filtering.
 async function _getActivityFeed(
-  workspaceId: string, 
-  limit = 50, 
-  filter: "all" | "high-risk" | "off-hours" | "micro" = "all", 
+  workspaceId: string,
+  limit = 50,
+  filter: "all" | "high-risk" | "off-hours" | "micro" = "all",
   timezone: string = "UTC"
 ) {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
+
+  // Determine up-front what the filter actually requires so we skip
+  // expensive Intl and per-row computation when filter === "all" (the
+  // common case — the /api/feed endpoint never passes a filter).
+  const needsOffHours = filter === "off-hours" || filter === "high-risk"
+  const needsMicro    = filter === "micro"      || filter === "high-risk"
 
   const rows = await db
     .select({
@@ -356,50 +361,53 @@ async function _getActivityFeed(
     })
     .from(codingSessions)
     .innerJoin(users, eq(users.id, codingSessions.userId))
-    .where(
-      and(
-        eq(codingSessions.workspaceId, workspaceId)
-      )
-    )
+    .where(eq(codingSessions.workspaceId, workspaceId))
     .orderBy(desc(codingSessions.startedAt))
     .limit(limit * 3)
 
-  let grouped = groupSessions(rows)
-
+  const grouped = groupSessions(rows)
   const MICRO_THRESHOLD = 15 * 60
 
-  const offHoursFormatter = new Intl.DateTimeFormat("en-US", { 
-    timeZone: safeTimezone, 
-    hour: 'numeric', 
-    hourCycle: 'h23', 
-    weekday: 'short' 
-  })
+  // Only construct the Intl formatter when the filter actually requires it —
+  // Intl.DateTimeFormat construction is expensive and was previously paid on
+  // every cache miss even when filter === "all".
+  const offHoursFormatter = needsOffHours
+    ? new Intl.DateTimeFormat("en-US", {
+        timeZone: safeTimezone,
+        hour: "numeric",
+        hourCycle: "h23",
+        weekday: "short",
+      })
+    : null
 
-  const isOffHours = (d: Date) => {
+  // Single-pass through formatToParts array instead of two .find() calls.
+  const isOffHours = (d: Date): boolean => {
+    if (!offHoursFormatter) return false
     try {
-      const parts = offHoursFormatter.formatToParts(d)
-      const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
-      const weekday = parts.find(p => p.type === 'weekday')?.value
-      return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
-    } catch { 
-      return false 
+      let hour = 0
+      let weekday = ""
+      for (const p of offHoursFormatter.formatToParts(d)) {
+        if (p.type === "hour")    hour    = parseInt(p.value, 10)
+        else if (p.type === "weekday") weekday = p.value
+      }
+      return weekday === "Sat" || weekday === "Sun" || hour < 9 || hour >= 17
+    } catch {
+      return false
     }
   }
 
-  let processed = grouped.map(session => {
-    const start = new Date(session.startedAt)
-    const duration = session.durationSeconds
-    const isMicro = duration < MICRO_THRESHOLD
-    const isOff = isOffHours(start)
+  let processed = grouped.map((session) => {
+    const isMicro = needsMicro    ? session.durationSeconds < MICRO_THRESHOLD : false
+    const isOff   = needsOffHours ? isOffHours(new Date(session.startedAt))   : false
     return { ...session, isMicro, isOffHours: isOff }
   })
 
   if (filter === "high-risk") {
-    processed = processed.filter(session => session.isMicro || session.isOffHours)
+    processed = processed.filter((s) => s.isMicro || s.isOffHours)
   } else if (filter === "off-hours") {
-    processed = processed.filter(session => session.isOffHours)
+    processed = processed.filter((s) => s.isOffHours)
   } else if (filter === "micro") {
-    processed = processed.filter(session => session.isMicro)
+    processed = processed.filter((s) => s.isMicro)
   }
 
   return processed.slice(0, limit).map((r) => ({
@@ -412,15 +420,15 @@ async function _getActivityFeed(
 
 // ─── Billing Insights ────────────────────────────────────────────────────────
 
-// Extends the existing trial insight queries for the permanent ROI screen
-// Shows owners what Axiode caught this week that would have been missed
+// Extends the existing trial insight queries for the permanent ROI screen.
+// Shows owners what Axiode caught this week that would have been missed.
+//
+// is_micro and is_off_hours are now computed inside the SQL CTE so the JS
+// side only does simple addition — no Intl.DateTimeFormat, no formatToParts()
+// per row, no Date construction per row.
 async function _getBillingInsights(workspaceId: string, timezone: string = "UTC") {
   const safeTimezone = isValidTimezone(timezone) ? timezone : "UTC"
   const since = subDays(new Date(), 7)
-  const MICRO_THRESHOLD = 15 * 60 // 15 minutes in seconds
-
-  const lastWeekSince = subDays(new Date(), 14)
-  const lastWeekUntil = subDays(new Date(), 7)
 
   const [activeDevsResult, groupedSessionsResult] = await Promise.all([
     db
@@ -435,7 +443,12 @@ async function _getBillingInsights(workspaceId: string, timezone: string = "UTC"
         )
       ),
 
-    db.execute<{ started_at: string | Date; total_duration_seconds: string | number }>(sql`
+    db.execute<{
+      started_at: string | Date
+      total_duration_seconds: string | number
+      is_micro: boolean
+      is_off_hours: boolean
+    }>(sql`
       WITH ordered AS (
         SELECT 
           user_id,
@@ -476,52 +489,36 @@ async function _getBillingInsights(workspaceId: string, timezone: string = "UTC"
         FROM islands
         GROUP BY user_id, project, island_id
       )
-      SELECT 
+      SELECT
         started_at,
-        total_duration_seconds
+        total_duration_seconds,
+        (total_duration_seconds < 900) AS is_micro,
+        (
+          EXTRACT(DOW  FROM started_at AT TIME ZONE ${safeTimezone}) IN (0, 6)
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE ${safeTimezone}) < 9
+          OR EXTRACT(HOUR FROM started_at AT TIME ZONE ${safeTimezone}) >= 17
+        ) AS is_off_hours
       FROM grouped
-    `)
+    `),
   ])
 
   const activeDevs = Number(activeDevsResult[0]?.activeDevs ?? 0)
-
-  let thisWeek = 0
   const sessionCount = groupedSessionsResult.length
-  
-  let microCount = 0
+
+  let thisWeek     = 0
+  let microCount   = 0
   let microSeconds = 0
-
-  let offHoursCount = 0
+  let offHoursCount   = 0
   let offHoursSeconds = 0
-
   let highRiskSeconds = 0
 
-  const offHoursFormatter = new Intl.DateTimeFormat("en-US", { 
-    timeZone: safeTimezone, 
-    hour: 'numeric', 
-    hourCycle: 'h23', 
-    weekday: 'short' 
-  })
-
-  const isOffHours = (d: Date) => {
-    try {
-      const parts = offHoursFormatter.formatToParts(d)
-      const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10)
-      const weekday = parts.find(p => p.type === 'weekday')?.value
-      return weekday === 'Sat' || weekday === 'Sun' || hour < 9 || hour >= 17
-    } catch { 
-      return false 
-    }
-  }
-
+  // Pure arithmetic — no Intl, no Date construction, no per-row JS timezone math.
   for (const row of groupedSessionsResult) {
-    const start = new Date(row.started_at)
-    const duration = Number(row.total_duration_seconds)
-    
-    thisWeek += duration
+    const duration    = Number(row.total_duration_seconds)
+    const isMicro     = row.is_micro
+    const isOff       = row.is_off_hours
 
-    const isMicro = duration < MICRO_THRESHOLD
-    const isOff = isOffHours(start)
+    thisWeek += duration
 
     if (isMicro) {
       microCount++
@@ -611,10 +608,16 @@ export async function getReportData(
   }))
 }
 
-// --- Cached Exports ---
-export const getTeamOverview = unstable_cache(_getTeamOverview, ['getTeamOverview'], { revalidate: 60, tags: ['coding-sessions'] })
-export const getDevProfile = unstable_cache(_getDevProfile, ['getDevProfile'], { revalidate: 60, tags: ['coding-sessions'] })
-export const getProjectSummaries = unstable_cache(_getProjectSummaries, ['getProjectSummaries'], { revalidate: 60, tags: ['coding-sessions'] })
-export const getProjectDetail = unstable_cache(_getProjectDetail, ['getProjectDetail'], { revalidate: 60, tags: ['coding-sessions'] })
-export const getActivityFeed = unstable_cache(_getActivityFeed, ['getActivityFeed'], { revalidate: 60, tags: ['coding-sessions'] })
-export const getBillingInsights = unstable_cache(_getBillingInsights, ['getBillingInsights'], { revalidate: 60, tags: ['coding-sessions'] })
+// ─── Cached Exports ───────────────────────────────────────────────────────────
+//
+// Each function gets its own specific cache tag IN ADDITION to the shared
+// 'coding-sessions' tag. This prevents a thundering herd: calling
+// revalidateTag('coding-sessions') nukes every workspace's entire cache at once.
+// With granular tags you can invalidate e.g. only 'activity-feed' when needed.
+
+export const getTeamOverview    = unstable_cache(_getTeamOverview,    ["getTeamOverview"],    { revalidate: 60, tags: ["coding-sessions", "team-overview"]    })
+export const getDevProfile      = unstable_cache(_getDevProfile,      ["getDevProfile"],      { revalidate: 60, tags: ["coding-sessions", "dev-profile"]      })
+export const getProjectSummaries= unstable_cache(_getProjectSummaries,["getProjectSummaries"],{ revalidate: 60, tags: ["coding-sessions", "project-summaries"] })
+export const getProjectDetail   = unstable_cache(_getProjectDetail,   ["getProjectDetail"],   { revalidate: 60, tags: ["coding-sessions", "project-detail"]   })
+export const getActivityFeed    = unstable_cache(_getActivityFeed,    ["getActivityFeed"],    { revalidate: 60, tags: ["coding-sessions", "activity-feed"]    })
+export const getBillingInsights = unstable_cache(_getBillingInsights, ["getBillingInsights"], { revalidate: 60, tags: ["coding-sessions", "billing-insights"] })
