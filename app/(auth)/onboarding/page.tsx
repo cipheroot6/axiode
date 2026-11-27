@@ -64,7 +64,7 @@ export default function OnboardingPage() {
         })
         .catch(() => setIsCheckingWorkspace(false));
     } else if (status === "unauthenticated") {
-      setIsCheckingWorkspace(false);
+      queueMicrotask(() => setIsCheckingWorkspace(false));
     }
   }, [status, router]);
 

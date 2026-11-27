@@ -102,7 +102,7 @@ function generateMainSessions(
   const usedDays = new Set<number>()
 
   for (let i = 0; i < durations.length; i++) {
-    let secs = durations[i]
+    const secs = durations[i]
     let dayOffset: number
     
     // Distribute days 0 to 4

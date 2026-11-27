@@ -64,7 +64,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
         user?: { id?: string }
         trigger?: "signIn" | "signUp" | "update"
-        session?: any
+        session?: Record<string, unknown>
       }) {
         // Only runs once on sign-in — DB query happens here
         if (user?.id) {

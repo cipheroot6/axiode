@@ -1,4 +1,5 @@
-import type { NextAuthConfig } from "next-auth"
+import type { NextAuthConfig, Session } from "next-auth"
+import type { JWT } from "next-auth/jwt"
 import Google from "next-auth/providers/google"
 import GitHub from "next-auth/providers/github"
 
@@ -25,7 +26,7 @@ export const authConfig = {
     async jwt({ token }) {
       return token
     },
-    async session({ session, token }: any) {
+    async session({ session, token }: { session: Session; token: JWT }) {
       if (token) {
         session.user.id = (token.id as string) || (token.sub as string)
         session.user.role = token.role as string | null

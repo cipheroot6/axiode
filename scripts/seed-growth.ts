@@ -117,7 +117,7 @@ function generateSessions(
   const usedDays = new Set<number>()
 
   for (let i = 0; i < numSessions; i++) {
-    let secs = sessionSeconds[i]
+    const secs = sessionSeconds[i]
     if (secs < 300) continue
 
     let dayOffset: number

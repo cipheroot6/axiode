@@ -17,7 +17,7 @@ jobs:
     - name: Set up Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: 26
+        node-version: 22
 
     - name: Install Dependencies
       run: npm ci
@@ -27,6 +27,15 @@ jobs:
 
     - name: Run Production Build
       run: npm run build
+      env:
+        NEXT_PUBLIC_APP_URL: http://localhost:3000
+        AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
+        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        SKIP_ENV_VALIDATION: "true"
 
     - name: Run Test Suites
       run: npm run test
+      env:
+        NEXT_PUBLIC_APP_URL: http://localhost:3000
+        AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
+        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
