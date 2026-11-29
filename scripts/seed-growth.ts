@@ -23,7 +23,7 @@ config({ path: ".env.local" })
 
 const PASSWORD = "Demo@123"
 
-  // ── 18 developers (Claire is owner, David is co-owner, not in this list) ────────
+  // 18 developers (Claire is owner, David is co-owner, not in this list)
 const DEVELOPERS: Array<{ name: string; email: string; weeklyHours: number }> = [
   { name: "Rin Yamamoto",       email: "rin@wavelengthlabs.com",       weeklyHours: 32.5 },
   { name: "Lucas Ferreira",     email: "lucas@wavelengthlabs.com",     weeklyHours: 31.0 },
@@ -48,7 +48,7 @@ const DEVELOPERS: Array<{ name: string; email: string; weeklyHours: number }> = 
 const OWNER = { name: "Claire Anderson", email: "claire@wavelengthlabs.com" }
 const CO_OWNER = { name: "David Chen", email: "david@wavelengthlabs.com" }
 
-// ── Project teams by index (8 + 6 + 4 = 18) ───────────────────────────────
+// Project teams by index (8 + 6 + 4 = 18)
 const PROJECT_TEAMS: Array<{ project: string; start: number; count: number; language: string }> = [
   { project: "solara-platform", start: 0,  count: 8, language: "TypeScript" },
   { project: "greenfield-crm",  start: 8,  count: 6, language: "TypeScript" },
@@ -64,7 +64,7 @@ function getProjectForDev(index: number): { project: string; language: string } 
   return { project: "solara-platform", language: "TypeScript" }
 }
 
-// ── Session generation helpers ──────────────────────────────────────────────
+// Session generation helpers
 const CATEGORIES = ["coding", "debugging", "building", "ai coding", "code reviewing"] as const
 const CAT_WEIGHTS = [0.45, 0.20, 0.15, 0.12, 0.08]
 
@@ -255,7 +255,7 @@ function generateOffHoursSessions(
   return sessions
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// Main
 async function main() {
   const dbUrl = process.env.DATABASE_URL
   if (!dbUrl) { console.error("DATABASE_URL not set"); process.exit(1) }
@@ -289,7 +289,7 @@ async function main() {
 
   const hashedPassword = await hashPassword(PASSWORD)
 
-  // ── Create workspace ──────────────────────────────────────────────────────
+  // Create workspace
   console.log("→ Creating workspace: Wavelength Labs...")
   const inviteToken = randomBytes(16).toString("hex")
   const [workspace] = await db.insert(schema.workspaces).values({
@@ -302,7 +302,7 @@ async function main() {
   if (!workspace?.id) { console.error("Failed to create workspace"); process.exit(1) }
   console.log(`  ✓ Workspace: ${workspace.id}`)
 
-  // ── Create owner (Claire Anderson) ─────────────────────────────────────────────
+  // Create owner (Claire Anderson)
   console.log("→ Creating owner: Claire Anderson...")
   const [owner] = await db.insert(schema.users).values({
     name: OWNER.name, email: OWNER.email,
@@ -315,7 +315,7 @@ async function main() {
 
 
 
-  // ── Create co-owner (David Chen) ──────────────────────────────────────────
+  // Create co-owner (David Chen)
   console.log("→ Creating co-owner: David Chen...")
   const [coOwner] = await db.insert(schema.users).values({
     name: CO_OWNER.name, email: CO_OWNER.email,
@@ -328,7 +328,7 @@ async function main() {
 
 
 
-  // ── Create 18 developers with their sessions ─────────────────────────────
+  // Create 18 developers with their sessions
   console.log("→ Creating 18 developers and generating sessions...")
   let totalSessions = 0
 
@@ -384,7 +384,7 @@ async function main() {
   }
   console.log(`  ✓ 18 developers created — ${totalSessions} sessions generated`)
 
-  // ── Add today's sessions for Active Devs Today ───────────────────────────
+  // Add today's sessions for Active Devs Today
   console.log("→ Adding today's sessions for Active Devs Today...")
   const today = new Date("2026-06-01")
   const recentIndices = [0, 3, 7, 11, 15]
@@ -414,7 +414,7 @@ async function main() {
   }
   console.log("  ✓ Today's sessions added for 5 developers")
 
-  // ── Summary ───────────────────────────────────────────────────────────────
+  // Summary
   console.log("")
   console.log("╔══════════════════════════════════════════════════════════════╗")
   console.log("║                    SEED COMPLETE                            ║")

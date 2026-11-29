@@ -1,4 +1,4 @@
-import { Plan, Role } from "@/types"
+import type { Plan, Role } from "@/types"
 import { PLANS, TRIAL } from "@/lib/constants"
 
 // All paid plans get full feature access — gating is on dev count and history depth

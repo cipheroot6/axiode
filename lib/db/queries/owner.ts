@@ -1,11 +1,11 @@
 import { unstable_cache } from "next/cache"
 import { db } from "@/lib/db"
 import { codingSessions, workspaceMembers, users } from "@/lib/db/schema"
-import { eq, and, gte, sql, desc, lt, inArray, SQL, or } from "drizzle-orm"
-import { subDays, subMinutes } from "date-fns"
+import { eq, and, gte, sql, desc, inArray, SQL } from "drizzle-orm"
+import { subDays } from "date-fns"
 import { isValidTimezone, groupSessions } from "@/lib/utils"
 
-// ─── Team Overview ───────────────────────────────────────────────────────────
+// Team overview
 
 async function _getTeamOverview(workspaceId: string, days: number = 7) {
   const since = subDays(new Date(), days)
@@ -133,7 +133,7 @@ async function _getTeamOverview(workspaceId: string, days: number = 7) {
   })
 }
 
-// ─── Individual Dev Drilldown ────────────────────────────────────────────────
+// Individual dev drilldown
 
 // Full profile for one dev — same data as the dev sees on their own pages
 // but fetched by the owner for any memberId in their workspace
@@ -233,7 +233,7 @@ async function _getDevProfile(workspaceId: string, userId: string, days: number,
   }
 }
 
-// ─── Project Command Center ──────────────────────────────────────────────────
+// Project command center
 
 // All projects in the workspace with total hours, dev count, and last activity
 async function _getProjectSummaries(workspaceId: string, days: number) {
@@ -329,7 +329,7 @@ async function _getProjectDetail(workspaceId: string, project: string, days: num
   }
 }
 
-// ─── Activity Feed ───────────────────────────────────────────────────────────
+// Activity feed
 
 // Most recent sessions across the whole team, with optional risk-based filtering.
 async function _getActivityFeed(
@@ -418,7 +418,7 @@ async function _getActivityFeed(
   }))
 }
 
-// ─── Billing Insights ────────────────────────────────────────────────────────
+// Billing insights
 
 // Extends the existing trial insight queries for the permanent ROI screen.
 // Shows owners what Axiode caught this week that would have been missed.
@@ -552,7 +552,7 @@ async function _getBillingInsights(workspaceId: string, timezone: string = "UTC"
   }
 }
 
-// ─── Client Report Builder ───────────────────────────────────────────────────
+// Client report builder
 
 // Fetches session data for a report — filtered by project, date range, and
 // optionally specific devs. Same shape as getSessionsForExport but workspace-scoped.
@@ -608,7 +608,7 @@ export async function getReportData(
   }))
 }
 
-// ─── Cached Exports ───────────────────────────────────────────────────────────
+// Cached exports
 //
 // Each function gets its own specific cache tag IN ADDITION to the shared
 // 'coding-sessions' tag. This prevents a thundering herd: calling

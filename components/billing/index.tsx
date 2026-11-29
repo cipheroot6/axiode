@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { createCheckoutSession, openCustomerPortal } from "@/actions/billing"
+import { createCheckoutSession, cancelMockSubscription } from "@/actions/billing"
 import type { Plan } from "@/types"
 
 interface BillingOverviewProps {
@@ -59,11 +59,11 @@ export function BillingOverview({
           </p>
         )}
       </CardContent>
-      {hasLemonSqueezyId && (
+      {hasLemonSqueezyId && isSubscribed && (
         <CardFooter>
           <form
             action={async () => {
-              const res = await openCustomerPortal(workspaceId)
+              const res = await cancelMockSubscription(workspaceId)
               if (res && !res.success) {
                 const { toast } = await import("sonner")
                 toast.error(res.error)
@@ -71,7 +71,7 @@ export function BillingOverview({
             }}
           >
             <Button type="submit" variant="outline">
-              Manage billing
+              Cancel plan (Demo)
             </Button>
           </form>
         </CardFooter>

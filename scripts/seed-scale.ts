@@ -23,7 +23,7 @@ config({ path: ".env.local" })
 
 const PASSWORD = "Demo@123"
 
-// ── 36 developers (James is owner, Emma+Marcus are co-owners, not in this list for main sessions) ──
+// 36 developers (James is owner, Emma+Marcus are co-owners, not in this list for main sessions)
 const DEVELOPERS: Array<{ name: string; email: string; weeklyHours: number }> = [
   { name: "Emma Mitchell",     email: "emma.mitchell@crestlinedigital.com",      weeklyHours: 28.0 },
   { name: "Marcus Cole",       email: "marcus.cole@crestlinedigital.com",       weeklyHours: 26.5 },
@@ -68,7 +68,7 @@ const OWNER = { name: "James Whitfield", email: "james.whitfield@crestlinedigita
 // Co-owners are Emma Mitchell (index 0) and Marcus Cole (index 1)
 const CO_OWNER_INDICES = new Set([0, 1])
 
-// ── Project teams by index range (12 + 10 + 8 + 6 = 36) ─────────────────────
+// Project teams by index range (12 + 10 + 8 + 6 = 36)
 const PROJECT_TEAMS: Array<{ project: string; start: number; count: number; language: string }> = [
   { project: "meridian-ecommerce",  start: 0,  count: 12, language: "TypeScript" },
   { project: "halcyon-dashboard",   start: 12, count: 10, language: "TypeScript" },
@@ -85,7 +85,7 @@ function getProjectForDev(index: number): { project: string; language: string } 
   return { project: "meridian-ecommerce", language: "TypeScript" }
 }
 
-// ── Session generation helpers ──────────────────────────────────────────────
+// Session generation helpers
 const CATEGORIES = ["coding", "debugging", "building", "ai coding", "code reviewing"] as const
 const CAT_WEIGHTS = [0.45, 0.20, 0.15, 0.12, 0.08]
 
@@ -276,7 +276,7 @@ function generateOffHoursSessions(
   return sessions
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// Main
 async function main() {
   const dbUrl = process.env.DATABASE_URL
   if (!dbUrl) { console.error("DATABASE_URL not set"); process.exit(1) }
@@ -311,7 +311,7 @@ async function main() {
 
   const hashedPassword = await hashPassword(PASSWORD)
 
-  // ── Create workspace ──────────────────────────────────────────────────────
+  // Create workspace
   console.log("→ Creating workspace: Crestline Digital...")
   const inviteToken = randomBytes(16).toString("hex")
   const [workspace] = await db.insert(schema.workspaces).values({
@@ -324,7 +324,7 @@ async function main() {
   if (!workspace?.id) { console.error("Failed to create workspace"); process.exit(1) }
   console.log(`  ✓ Workspace: ${workspace.id}`)
 
-  // ── Create owner (James Whitfield) ────────────────────────────────────────
+  // Create owner (James Whitfield)
   console.log("→ Creating owner: James Whitfield...")
   const [owner] = await db.insert(schema.users).values({
     name: OWNER.name, email: OWNER.email,
@@ -337,7 +337,7 @@ async function main() {
 
 
 
-  // ── Create 36 developers (including co-owners Emma + Marcus) ──────────────
+  // Create 36 developers (including co-owners Emma + Marcus)
   console.log("→ Creating 36 developers and generating sessions...")
   let totalSessions = 0
 
@@ -397,7 +397,7 @@ async function main() {
   }
   console.log(`  ✓ 36 developers created — ${totalSessions} sessions generated`)
 
-  // ── Add today's sessions for Active Devs Today ───────────────────────────
+  // Add today's sessions for Active Devs Today
   console.log("→ Adding today's sessions for Active Devs Today...")
   const today = new Date("2026-06-01")
   const recentIndices = [2, 5, 9, 13, 17, 21, 24, 28, 32, 34]
@@ -428,7 +428,7 @@ async function main() {
   }
   console.log("  ✓ Today's sessions added for 10 developers")
 
-  // ── Summary ───────────────────────────────────────────────────────────────
+  // Summary
   console.log("")
   console.log("╔══════════════════════════════════════════════════════════════╗")
   console.log("║                    SEED COMPLETE                            ║")

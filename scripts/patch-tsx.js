@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-// 1. Patch tsx
+// Patch tsx to use module.registerHooks when available
 const tsxFiles = [
   path.join(__dirname, '../node_modules/tsx/dist/register-2sWVXuRQ.cjs'),
   path.join(__dirname, '../node_modules/tsx/dist/register-B7jrtLTO.mjs')
@@ -31,7 +31,7 @@ for (const file of tsxFiles) {
   }
 }
 
-// 2. Patch @tailwindcss/node to resolve DEP0205 properly on modern Node (without recursion)
+// Patch @tailwindcss/node to avoid DEP0205 warning on newer Node versions
 const jsFile = path.join(__dirname, '../node_modules/@tailwindcss/node/dist/index.js');
 const mjsFile = path.join(__dirname, '../node_modules/@tailwindcss/node/dist/index.mjs');
 

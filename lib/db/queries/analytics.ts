@@ -172,7 +172,7 @@ async function _getMicroSessions(workspaceId: string, days: number = 7) {
   }
 }
 
-// ─── AI & Editor Context Queries ───────────────────────────────────────────────
+// AI & editor context queries
 
 async function _getAICodingStats(userId: string, days: number) {
   const since = subDays(new Date(), days)

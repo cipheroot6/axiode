@@ -10,9 +10,9 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core"
-import { relations, sql } from "drizzle-orm"
+import { relations } from "drizzle-orm"
 
-// ── Enums ───────────────────────────────────────────────────────────────────
+// Enums
 export const planEnum = pgEnum("plan", ["basic", "growth", "scale", "enterprise"])
 export const roleEnum = pgEnum("role", ["primary_owner", "co_owner", "developer"])
 export const sourceEnum = pgEnum("source", ["manual", "ide"])
@@ -23,7 +23,7 @@ export const subscriptionStatusEnum = pgEnum("subscription_status", [
   "canceled",
 ])
 
-// ── NextAuth tables ─────────────────────────────────────────────────────────
+// NextAuth tables
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name"),
@@ -80,7 +80,7 @@ export const verificationTokens = pgTable(
   (vt) => [primaryKey({ columns: [vt.identifier, vt.token, vt.purpose] })]
 )
 
-// ── Workspaces ──────────────────────────────────────────────────────────────
+// Workspaces
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
@@ -140,7 +140,7 @@ export const workspaceInvites = pgTable(
   ]
 )
 
-// ── Coding sessions ─────────────────────────────────────────────────────────
+// Coding sessions
 export const codingSessions = pgTable("coding_sessions", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id")
@@ -185,8 +185,8 @@ export const codingSessions = pgTable("coding_sessions", {
 
 
 
-// ── Relations ────────────────────────────────────────────────────────────────
-export const usersRelations = relations(users, ({ many, one }) => ({
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
   sessions: many(sessions),
   workspaceMembers: many(workspaceMembers),

@@ -58,7 +58,7 @@ export async function validateApiKey(rawKey: string): Promise<User | null> {
   // We now use the raw normalized key to query the DB directly, as it's no longer hashed
   const cacheKey = `axiode:apikey:${hashKey(normalizedKey)}`
 
-  // 1. Try checking the cache
+  // Check Redis cache first
   try {
     const cached = await redis.get<User & { _userVerifiedAt?: number }>(cacheKey)
     if (cached) {
@@ -99,14 +99,14 @@ export async function validateApiKey(rawKey: string): Promise<User | null> {
     console.error("Failed to read API key cache, falling back to database:", err)
   }
 
-  // 2. Cache miss: check database
+  // Cache miss: look up in database
   const user = await db.query.users.findFirst({
     where: eq(users.apiKey, normalizedKey),
   })
 
   if (!user) return null
 
-  // 3. Populate cache (TTL: 24 hours)
+  // Cache the key for 24 hours
   try {
     await redis.set(cacheKey, user, { ex: 86400 })
   } catch (err) {

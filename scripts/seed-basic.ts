@@ -18,7 +18,7 @@ config({ path: ".env.local" })
 
 const PASSWORD = "Demo@123"
 
-// ── 5 developers ──
+// 5 developers
 const DEVELOPERS: Array<{ name: string; email: string }> = [
   { name: "Liam O'Connor",   email: "liam.oconnor@foxlightstudio.com" },
   { name: "Maya Patel",      email: "maya.patel@foxlightstudio.com" },
@@ -29,7 +29,7 @@ const DEVELOPERS: Array<{ name: string; email: string }> = [
 
 const OWNER = { name: "Elena Vasquez", email: "elena@foxlightstudio.com" }
 
-// ── Project teams by index ──────────────────────────────────────────────────
+// Project teams by index
 const PROJECT_TEAMS: Array<{ project: string; start: number; count: number; language: string }> = [
   { project: "brightpath-website", start: 0, count: 3, language: "TypeScript" },
   { project: "nova-webapp",        start: 3, count: 2, language: "TypeScript" },
@@ -44,7 +44,7 @@ function getProjectForDev(index: number): { project: string; language: string } 
   return { project: "brightpath-website", language: "TypeScript" }
 }
 
-// ── Session generation helpers ──────────────────────────────────────────────
+// Session generation helpers
 const CATEGORIES = ["coding", "debugging", "building", "ai coding", "code reviewing"] as const
 const CAT_WEIGHTS = [0.45, 0.20, 0.15, 0.12, 0.08]
 
@@ -234,7 +234,7 @@ function generateOffHoursSessions(
   return sessions
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+// Main
 async function main() {
   const dbUrl = process.env.DATABASE_URL
   if (!dbUrl) { console.error("DATABASE_URL not set"); process.exit(1) }
@@ -268,7 +268,7 @@ async function main() {
 
   const hashedPassword = await hashPassword(PASSWORD)
 
-  // ── Create workspace ──────────────────────────────────────────────────────
+  // Create workspace
   console.log("→ Creating workspace: Foxlight Studio...")
   const inviteToken = randomBytes(16).toString("hex")
   const [workspace] = await db.insert(schema.workspaces).values({
@@ -281,7 +281,7 @@ async function main() {
   if (!workspace?.id) { console.error("Failed to create workspace"); process.exit(1) }
   console.log(`  ✓ Workspace: ${workspace.id}`)
 
-  // ── Create owner (Elena Vasquez) ──────────────────────────────────────────
+  // Create owner (Elena Vasquez)
   console.log("→ Creating owner: Elena Vasquez...")
   const [owner] = await db.insert(schema.users).values({
     name: OWNER.name, email: OWNER.email,
@@ -293,7 +293,7 @@ async function main() {
   console.log("  ✓ Elena Vasquez (primary_owner)")
 
 
-  // ── Create 5 developers with their sessions ──────────────────────────────
+  // Create 5 developers with their sessions
   console.log("→ Creating 5 developers and generating exact sessions...")
   let totalSessions = 0
 
@@ -345,7 +345,7 @@ async function main() {
   }
   console.log(`  ✓ 5 developers created — ${totalSessions} sessions generated`)
 
-  // ── Summary ───────────────────────────────────────────────────────────────
+  // Summary
   console.log("")
   console.log("╔══════════════════════════════════════════════════════════════╗")
   console.log("║                    SEED COMPLETE                            ║")

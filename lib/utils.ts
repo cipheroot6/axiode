@@ -96,6 +96,7 @@ export function groupSessions<
 
   // Remove the temporary _endTimeMs property and sort
   return grouped
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     .map(({ _endTimeMs, ...rest }) => rest as unknown as T)
     .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
 }

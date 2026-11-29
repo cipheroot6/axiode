@@ -10,7 +10,7 @@ async function sendHeartbeats(apiUrl = DEFAULT_URL) {
   const heartbeats = [
     {
       time: Date.now() / 1000,
-      entity: '/home/cipheroot/allcode/saas/axiode-heartbeat-api/src/index.js',
+      entity: '/path/to/project/src/index.js',
       type: 'file',
       category: 'coding',
       project: 'axiode-heartbeat-api',
@@ -23,7 +23,7 @@ async function sendHeartbeats(apiUrl = DEFAULT_URL) {
     },
     {
       time: (Date.now() / 1000) + 1,
-      entity: '/home/cipheroot/allcode/saas/axiode-heartbeat-api/src/utils.js',
+      entity: '/path/to/project/src/utils.js',
       type: 'file',
       category: 'coding',
       project: 'axiode-heartbeat-api',

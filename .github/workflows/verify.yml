@@ -7,37 +7,71 @@ on:
     branches: [ main ]
 
 jobs:
-  verify:
+  lint:
+    name: ESLint
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 22
+  typecheck:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
 
-    - name: Install Dependencies
-      run: npm ci
+  build:
+    name: Next.js Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          QSTASH_CURRENT_SIGNING_KEY: dummy-qstash-current-signing-key-for-ci-build
+          QSTASH_NEXT_SIGNING_KEY: dummy-qstash-next-signing-key-for-ci-build
+          SKIP_ENV_VALIDATION: "true"
 
-    - name: Run Linter
-      run: npm run lint
+  unit-tests:
+    name: App Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import ./scripts/test-loader.js --experimental-strip-types --test lib/safe-action.test.ts lib/auth/guards.test.ts lib/auth/crypto.test.ts lib/permissions.test.ts
+        env:
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
-    - name: Run Production Build
-      run: npm run build
-      env:
-        NEXT_PUBLIC_APP_URL: http://localhost:3000
-        AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        QSTASH_CURRENT_SIGNING_KEY: dummy-qstash-current-signing-key-for-ci-build
-        QSTASH_NEXT_SIGNING_KEY: dummy-qstash-next-signing-key-for-ci-build
-        SKIP_ENV_VALIDATION: "true"
-
-    - name: Run Test Suites
-      run: npm run test
-      env:
-        NEXT_PUBLIC_APP_URL: http://localhost:3000
-        AUTH_SECRET: dummy-auth-secret-for-ci-build-verification-only
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+  worker-tests:
+    name: Heartbeat Worker Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix axiode-heartbeat-api test

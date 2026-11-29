@@ -16,13 +16,6 @@ import { updateProfile, getCloudinarySignatureAction, updateAvatarUrl, syncOAuth
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Camera, Sparkles, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 
 interface ProfileFormProps {
   user: {
@@ -90,7 +83,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
     setCurrentAvatar(previewUrl) // Optimistic UI update
 
     try {
-      // 1. Get presigned upload signature
+      // Get presigned upload signature
       const sigRes = await getCloudinarySignatureAction()
       if (!sigRes.success) {
         throw new Error(sigRes.error || "Failed to initialize upload.")
@@ -101,7 +94,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
       
       const { timestamp, signature, cloudName, apiKey, transformation, folder } = sigRes.data
       
-      // 2. Upload directly to Cloudinary
+      // Upload directly to Cloudinary
       const uploadData = new FormData()
       uploadData.append("file", file)
       uploadData.append("api_key", apiKey)
@@ -121,7 +114,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
       
       const cloudinaryData = await cloudinaryRes.json()
       
-      // 3. Save the new URL to our database
+      // Save the new avatar URL to the database
       const saveRes = await updateAvatarUrl(cloudinaryData.secure_url)
       
       if (!saveRes.success) {

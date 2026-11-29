@@ -18,7 +18,7 @@
   <a href="#%EF%B8%8F-system-architecture"><strong>Architecture</strong></a> ·
   <a href="#-cloudflare-edge-heartbeat-pipeline"><strong>Edge Pipeline</strong></a> ·
   <a href="#-cross-ide-ecosystem"><strong>IDE Plugins</strong></a> ·
-  <a href="#-platform-highlights"><strong>Features</strong></a> ·
+  <a href="#-platform-features"><strong>Features</strong></a> ·
   <a href="./docs/SETUP.md"><strong>Setup Docs</strong></a>
 </p>
 
@@ -73,37 +73,56 @@ Axiode runs natively across modern desktop, AI-native, and browser-based develop
 
 ---
 
-## ✨ Platform Highlights
+## ✨ Platform Features
+
+Ordered from the most complex and unique engineering down to core SaaS capabilities:
 
 ### 1. Real-Time AI vs. Human Code Attribution
 - **Keystroke vs. Paste Diffing:** Distinguishes single-character human typing from multi-line AI completions and pastes across Copilot, Cursor, Claude Code, Gemini, Codeium, Cody, Continue, Supermaven, Tabnine, and OpenCode.
 - **Granular Telemetry:** Tracks `ai_line_changes` vs. `human_line_changes`, active write ratios, top AI agents, and 30-day AI adoption trends (`getAICodingStats`, `getAITrend`, `getAgentBreakdown`).
 
-### 2. Developer Analytics & Team Pulse
-- **Personal Telemetry:** 365-day timezone-aware contribution heatmaps, coding streak calculation, language/project breakdowns, and `O(n)` session grouping (`groupSessions`).
-- **Live Team Overview & Feed:** Workspace owners monitor active developers, top projects, and filterable activity streams flagging **Micro-Sessions (<15m)** and **Off-Hours Work** (evenings/weekends).
+### 2. Unbilled Effort Insights & Client PDF Report Builder
+- **Leakage Quantification:** Flags **Micro-Sessions (<15m)** and **Off-Hours Work** (evenings/weekends) alongside an interactive hourly-rate recovery estimator.
+- **Zero-Backend PDF Export:** Filter sessions by project, developer, and date range, inspect the live preview, and export branded client PDF reports directly in the browser via `jsPDF` + `jspdf-autotable`.
+
+### 3. Role-Separated Workspaces for Teams, Owners & Developers
+- **Separate Views by Role:** `proxy.ts` and the sidebar enforce distinct navigation and route access for **Primary Owners**, **Co-Owners**, and **Developers**:
+  - **Owners & Co-Owners** get a live team overview grid, individual developer drilldowns, a project command center, a filterable team activity feed, unbilled effort insights, client PDF report builder, workspace/member/role management, and plan billing (running in safe demo mode with no real charges).
+  - **Developers** get their own personal dashboard with 365-day timezone-aware contribution heatmaps, coding streaks, language/project/AI breakdowns, `O(n)` grouped session logs, and self-service API key rotation synced to Cloudflare KV.
+- **Multi-Workspace & Team Onboarding:** Switch between multiple workspaces, invite teammates via email or rotatable shareable links (with plan capacity enforcement), and surface captured micro-sessions & off-hours work on trial expiration.
 
 <div align="center">
-  <img src="public/screenshots/01-team-overview.png" alt="Team Overview Grid" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
-  <img src="public/screenshots/02-activity-feed.png" alt="Live Activity Feed" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
+  <img src="public/screenshots/01-team-overview.png" alt="Team Overview Grid" width="100%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
 </div>
 
-### 3. Unbilled Effort Insights & Client PDF Report Builder
-- **Leakage Quantification:** Calculates hours captured in sub-15-minute bursts and off-hours commits alongside an interactive hourly-rate recovery estimator.
-- **Zero-Backend PDF Export:** Filter sessions by project, developer, and date range, inspect the live preview table, and generate branded client PDF summaries directly in the browser via `jsPDF` + `jspdf-autotable`.
+<br />
 
 <div align="center">
-  <img src="public/screenshots/04-billing-insights.png" alt="Unbilled Effort Insights" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
-  <img src="public/screenshots/05-report-builder.png" alt="Custom Report Builder" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
+  <img src="public/screenshots/02-activity-feed.png" alt="Live Activity Feed" width="100%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
 </div>
 
-### 4. Security, Caching & Distributed Reliability
-- **Edge `proxy.ts` Hardening:** Next.js 16 root proxy enforces role-based route separation (`primary_owner`, `co_owner`, `developer`), generates per-request **cryptographic CSP nonces** (`'strict-dynamic'`), and pairs with **Arcjet** bot/rate-limit protection and custom dark glassmorphism denial pages.
-- **AES-256-GCM + HKDF Token Encryption:** `EncryptedDrizzleAdapter` encrypts OAuth access/refresh/ID tokens at rest using Web Crypto `AES-GCM` with `HKDF-SHA256` key derivation and double-encryption guards.
-- **Redis Negative-Sentinel RBAC Cache:** `requireWorkspaceRole` caches memberships in Upstash Redis (1h TTL) and stores `"none"` sentinels (5m TTL) to block repeated unauthorized workspace probes from hitting PostgreSQL, with exponential-backoff cache invalidation.
-- **PostgreSQL Row-Level Security & Indexing:** RLS isolation policies on workspace-scoped tables alongside 8 composite indexes on `coding_sessions` for fast multi-tenant rollups.
-- **Resilient Server Actions & Async Queues:** Every mutation wraps in `safeAction()` (50KB per-argument payload guard + typed `AppError` handling + tagged Sentry reporting), while **Upstash QStash** orchestrates 3-way concurrent data-retention purges and staggered Monday weekly digests via **Brevo**.
-- **CSPRNG Verification:** Namespace-isolated 6-digit OTPs generated with `crypto.randomInt` (`email-verify`, `workspace-delete`).
+<br />
+
+<div align="center">
+  <img src="public/screenshots/04-billing-insights.png" alt="Unbilled Effort Insights" width="100%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
+</div>
+
+<br />
+
+<div align="center">
+  <img src="public/screenshots/05-report-builder.png" alt="Custom Report Builder" width="100%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
+</div>
+
+### 4. Automated Monday Weekly Email Digests & Retention Workers
+- **Scheduled Weekly Reports:** Every Monday, an **Upstash QStash** cron job fans out personalized weekly coding summary emails via **Brevo** (total hours, top language, coding streak, and active days).
+- **Automated Data Retention:** Daily cron runs 3-way concurrent purges to enforce each workspace's plan history limit.
+
+### 5. Security, Bot Protection & Reliability
+- **Arcjet Bot Protection & Rate Limiting:** Edge `proxy.ts` runs **Arcjet** (`aj` / `ajAuth`) to block automated bots and rate-limit auth/API traffic, returning JSON `403`/`429` for APIs and custom dark glassmorphism denial pages for browsers.
+- **Cryptographic CSP Nonces & Headers:** Generates a fresh per-request CSP nonce (`'strict-dynamic'`), disables `X-Powered-By`, enforces HSTS / `X-Frame-Options` / `Referrer-Policy`, and skips nonce/header cloning on `302`/`303` redirects.
+- **AES-256-GCM + HKDF Token Encryption:** `EncryptedDrizzleAdapter` encrypts OAuth access/refresh/ID tokens at rest with Web Crypto `AES-GCM`, `HKDF-SHA256`, and double-encryption guards, paired with OAuth account-takeover prevention.
+- **Redis Negative-Sentinel RBAC Cache & RLS:** `requireWorkspaceRole` caches memberships in Upstash Redis (1h TTL) with `"none"` sentinels (5m TTL) to block repeated unauthorized probes from hitting PostgreSQL, backed by PostgreSQL Row-Level Security and 8 composite indexes on `coding_sessions`.
+- **CSPRNG OTPs, Signed Uploads & Error Handling:** Namespace-isolated 6-digit OTPs (`crypto.randomInt`) for email verification, password setup, and workspace deletion; presigned **Cloudinary** avatar uploads; centralized `AppError` / `safeAction()` (50KB payload guard) / `handleApiError()`; **Sentry** observability; and `/api/health`.
 
 ---
 

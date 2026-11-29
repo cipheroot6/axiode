@@ -47,10 +47,3 @@ export const ROLES = {
   co_owner: "co_owner",
   developer: "developer",
 } as const
-
-for (const [key, plan] of Object.entries(PLANS)) {
-  const variantId = Number(plan.variantId)
-  if (isNaN(variantId) || variantId === 0) {
-    console.warn(`[billing] LEMONSQUEEZY_${key.toUpperCase()}_VARIANT_ID is not configured or invalid`)
-  }
-}

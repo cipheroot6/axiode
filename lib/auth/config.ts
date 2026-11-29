@@ -10,8 +10,6 @@ import { db } from "@/lib/db"
 import { users, accounts, sessions, verificationTokens, workspaceMembers } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
 import { comparePassword } from "@/lib/auth/password"
-import { encrypt } from "./token-encryption"
-import { redis } from "@/lib/upstash/redis"
 import * as Sentry from "@sentry/nextjs"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -100,15 +98,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return session
     },
-    async signIn({ user, account, profile }) {
-      // ── OAuth Account Takeover Prevention ──────────────────────────────
-      // Block OAuth sign-in from linking to an existing account with an
-      // unverified email. This prevents the attack where:
-      //   1. Attacker creates credentials account with victim@example.com
-      //   2. Victim signs in with OAuth (GitHub/Google) using that email
-      //   3. allowDangerousEmailAccountLinking would merge into attacker's account
-      //
-      // We only block when the existing account is unverified (credential-only).
+    async signIn({ user, account }) {
+      // Block OAuth sign-in from linking to an existing unverified credentials account.
+      // Otherwise an attacker could pre-register a victim's email with a password,
+      // wait for them to sign in via OAuth, and merge into the attacker's account.
       // OAuth-created accounts always have emailVerified set by the adapter.
       if (
         account?.provider !== "credentials" &&

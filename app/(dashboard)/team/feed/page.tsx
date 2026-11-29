@@ -113,7 +113,6 @@ export default async function FeedPage({
         <CardContent>
           <ActivityFeed
             initial={serialized as unknown as typeof feed}
-            workspaceId={membership.workspaceId}
           />
           {feed.length === limit && (
             <div className="mt-6 flex justify-center">

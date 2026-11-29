@@ -7,7 +7,7 @@ import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { db } from "@/lib/db"
 import { workspaceMembers, codingSessions } from "@/lib/db/schema"
-import { eq, desc, sql, and, gte } from "drizzle-orm"
+import { eq, desc } from "drizzle-orm"
 import {
   getActivityHeatmap,
   getCodingStreak,

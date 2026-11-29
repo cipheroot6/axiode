@@ -67,7 +67,7 @@ export async function requireWorkspaceRole(
     return { success: false, error: "Invalid workspace ID format" }
   }
 
-  // 1. Try fetching membership from Redis Cache
+  // Check Redis membership cache first
   const cacheKey = `axiode:workspace:${workspaceId}:user:${userId}:membership`
   let cached: { id: string; role: Role } | null = null
 
@@ -99,7 +99,7 @@ export async function requireWorkspaceRole(
     }
   }
 
-  // 2. Cache Miss: Fetch from PostgreSQL database
+  // Cache miss: fall back to PostgreSQL
   const membership = await db.query.workspaceMembers.findFirst({
     where: and(
       eq(workspaceMembers.workspaceId, workspaceId),
@@ -117,14 +117,14 @@ export async function requireWorkspaceRole(
     return { success: false, error: "Unauthorized or insufficient permissions" }
   }
 
-  // 3. Populate cache in Redis (TTL: 1 hour)
+  // Cache membership in Redis for 1 hour
   try {
     await redis.set(cacheKey, { id: membership.id, role: membership.role as Role }, { ex: 3600 })
   } catch (err) {
     console.error("Failed to set cached membership in Redis:", err)
   }
 
-  // 4. Perform memory role authorization check
+  // Check if the user's role satisfies the requirement
   const hasAccess = !allowedRoles || allowedRoles.length === 0 || allowedRoles.includes(membership.role as Role)
   if (!hasAccess) {
     return { success: false, error: "Unauthorized or insufficient permissions" }

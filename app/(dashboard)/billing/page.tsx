@@ -58,7 +58,7 @@ export default async function BillingPage() {
       <div>
         <h1 className="text-2xl font-bold">Billing</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your subscription plan.
+          Manage your subscription plan (demo mode — no real charges are made).
         </p>
       </div>
 

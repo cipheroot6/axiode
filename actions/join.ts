@@ -42,7 +42,7 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
     throw new NotFoundError("Workspace not found")
   }
 
-  // 1. Workspace shareable link (workspace.inviteToken)
+  // Workspace shareable link (workspace.inviteToken)
   if (timingSafeCompare(workspace.inviteToken, token)) {
       // Note: HTTP driver does not support interactive transactions
       // We will perform queries sequentially
@@ -83,7 +83,7 @@ export const joinWorkspace = safeAction(async (slug: string, token: string) => {
     return { redirectTo: "/dashboard" }
   }
 
-  // 2. Email invitation — delegate to the transaction-secure acceptInvite action to remain DRY
+  // Email invitation — reuse acceptInvite so membership creation stays atomic
   await acceptInvite(token)
 
   return { redirectTo: "/dashboard" }

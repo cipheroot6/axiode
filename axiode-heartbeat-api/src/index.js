@@ -12,7 +12,7 @@ export default {
 
     const url = new URL(request.url);
 
-    // 1. Healthcheck (no auth required)
+    // Healthcheck (no auth required)
     if (request.method === 'GET' && url.pathname === '/') {
       return new Response('Axiode API', { status: 200, headers: corsHeaders });
     }
@@ -22,7 +22,7 @@ export default {
       return new Response('Method not allowed', { status: 405, headers: corsHeaders });
     }
 
-    // 2. Extract and decode the API Key
+    // Extract and decode the API key
     const authHeader = request.headers.get('Authorization') || '';
     let apiKey = '';
 
@@ -49,7 +49,7 @@ export default {
       apiKey = 'axiode_' + apiKey;
     }
 
-    // 3. Verify the Key against Cloudflare KV
+    // Verify the key against Cloudflare KV
     let userId = await env.API_KEYS.get(apiKey);
     
     // Fallback: If it starts with axiode_ but not found, maybe it's a legacy key synced without prefix
@@ -61,7 +61,7 @@ export default {
       return new Response('Invalid API Key', { status: 401, headers: corsHeaders });
     }
 
-    // 4. Rate Limiting (Native Cloudflare API)
+    // Per-user rate limiting via Cloudflare rate limiter binding
     const { success } = await env.RATE_LIMITER.limit({ key: userId });
     
     if (!success) {
@@ -89,7 +89,7 @@ export default {
       return new Response('Not found', { status: 404, headers: corsHeaders });
     }
 
-    // 5. Parse the heartbeat data (POST requests)
+    // Parse heartbeat payload for POST requests
     if (request.method === 'POST' && url.pathname.includes('plugins/errors')) {
       return Response.json({ data: { id: crypto.randomUUID() } }, { status: 201, headers: corsHeaders });
     }
@@ -133,7 +133,7 @@ export default {
       machine: request.headers.get('X-Machine-Name') || data.machine_name || null
     }));
 
-    // 6. Fire to Supabase via batch RPCs, chunked to 100 items per request
+    // Send to Supabase in batches of 100 via RPC
     const saveToSupabase = async () => {
       let firstError = null;
       let errorStatus = 401; // Force 401 so the IDE extension actively shows an error
@@ -191,7 +191,7 @@ export default {
 
     const supabaseResult = await saveToSupabase();
 
-    // 7. Format response correctly for WakaTime CLI
+    // Return response in the format WakaTime CLI expects
     // The CLI expects a "responses" array for bulk requests, otherwise it loops endlessly
     const isBulk = request.url.endsWith('.bulk') || Array.isArray(body);
 
@@ -278,7 +278,6 @@ async function handleStatusBarToday(request, env, userId, corsHeaders) {
     // Check if we cached a workspace error during the heartbeat ingestion
     const cachedError = await env.API_KEYS.get(`error_${userId}`);
     if (cachedError) {
-      console.log("Found cached error for status bar:", cachedError);
       let errorMsg = "Axiode Error";
       try {
         const parsed = JSON.parse(cachedError);

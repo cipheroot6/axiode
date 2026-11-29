@@ -1,21 +1,44 @@
-import {
-  lemonSqueezySetup,
-  createCheckout,
-  getSubscription,
-  updateSubscription,
-  cancelSubscription,
-} from "@lemonsqueezy/lemonsqueezy.js"
+// Mock billing client — simulates subscription actions locally without real payment API calls.
 
 export function configureLemonSqueezy() {
-  lemonSqueezySetup({
-    apiKey: process.env.LEMONSQUEEZY_API_KEY ?? "",
-    onError: (error) => console.error("Lemon Squeezy Error:", error),
-  })
+  // No-op in mock billing mode
 }
 
-export {
-  createCheckout,
-  getSubscription,
-  updateSubscription,
-  cancelSubscription,
+export async function createCheckout(
+  _storeId: string,
+  _variantId: string,
+  options?: { productOptions?: { redirectUrl?: string } }
+) {
+  return {
+    data: {
+      data: {
+        attributes: {
+          url: options?.productOptions?.redirectUrl ?? "/billing?success=true",
+        },
+      },
+    },
+  }
+}
+
+export async function getSubscription(subscriptionId: string) {
+  return {
+    data: {
+      data: {
+        id: subscriptionId,
+        attributes: {
+          urls: {
+            customer_portal: "/billing?portal=mock",
+          },
+        },
+      },
+    },
+  }
+}
+
+export async function updateSubscription(subscriptionId: string) {
+  return { data: { data: { id: subscriptionId } } }
+}
+
+export async function cancelSubscription(subscriptionId: string) {
+  return { data: { data: { id: subscriptionId } } }
 }

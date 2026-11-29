@@ -40,7 +40,7 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
 
     // Use transaction for atomic ownership transfer
     await db.transaction(async (tx) => {
-      // 1. Promote target user to primary_owner
+      // Promote target user to primary_owner
       await tx.update(workspaceMembers)
         .set({ role: "primary_owner" })
         .where(
@@ -50,7 +50,7 @@ export const updateMemberRole = safeAction(async (formData: FormData) => {
           )
         )
 
-      // 2. Demote initiating primary owner to co_owner
+      // Demote current primary owner to co_owner
       await tx.update(workspaceMembers)
         .set({ role: "co_owner" })
         .where(

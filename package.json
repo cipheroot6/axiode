@@ -12,7 +12,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "postinstall": "node scripts/patch-tsx.js",
-    "test": "node --import ./scripts/test-loader.js --experimental-strip-types --test lib/safe-action.test.ts lib/auth/guards.test.ts"
+    "test": "node --import ./scripts/test-loader.js --experimental-strip-types --test lib/safe-action.test.ts lib/auth/guards.test.ts lib/auth/crypto.test.ts lib/permissions.test.ts && npm --prefix axiode-heartbeat-api test"
   },
   "dependencies": {
     "@arcjet/next": "^1.4.0",

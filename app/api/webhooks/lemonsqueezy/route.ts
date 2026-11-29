@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     const plan = customData?.plan
     const attributes = event.data?.attributes
 
-    // 1. Idempotency check using Upstash Redis memory cache (TTL: 24h)
+    // Idempotency check via Redis (24h TTL)
     const eventId = event.meta?.event_id || event.data?.id || event.meta?.webhook_id
     if (eventId) {
       const idempotencyKey = `lemonsqueezy:event:${eventId}`

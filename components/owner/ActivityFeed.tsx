@@ -20,10 +20,8 @@ type FeedRowData = {
 
 export function ActivityFeed({
   initial,
-  workspaceId,
 }: {
   initial: FeedRowData[]
-  workspaceId: string
 }) {
   return (
     <div className="space-y-3">

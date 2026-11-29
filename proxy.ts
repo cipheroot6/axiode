@@ -5,7 +5,7 @@ import { aj, ajAuth } from "@/lib/arcjet/client";
 
 const { auth } = NextAuth(authConfig);
 
-// ─── Module-level constants (evaluated once at startup, not per-request) ─────
+// Module-level constants (evaluated once at startup, not per-request)
 //
 // Previously these were defined inside the handler, which meant new arrays were
 // allocated and process.env was re-read on every single Edge invocation.
@@ -56,8 +56,6 @@ function applyStaticHeaders(res: NextResponse): void {
   for (const [k, v] of STATIC_SEC_HEADERS) res.headers.set(k, v);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 export const proxy = auth(async (req) => {
   const { pathname } = req.nextUrl;
 
@@ -101,9 +99,9 @@ export const proxy = auth(async (req) => {
     (isDevPageRoute && isAdmin) ||
     (isOwnerPageRoute && isMember);
 
-  // ── Arcjet rate limiting ────────────────────────────────────────────────────
+  // Arcjet rate limiting
   // Only apply rate limiting to requests that won't redirect or are API routes.
-  // Heartbeat routes are excluded — they use per-token rate limiting in the handler.
+  // Heartbeat routes are excluded because they use per-token rate limiting in the handler.
   if ((!willRedirect || isAuthApiRoute) && !isHeartbeatRoute) {
     const arcjetClient = isAuthRoute ? ajAuth : aj;
     const decision = await arcjetClient.protect(req, { requested: 1 });
@@ -111,7 +109,7 @@ export const proxy = auth(async (req) => {
     if (decision.isDenied()) {
       const isApi = pathname.startsWith("/api/");
 
-      // ── API denied (JSON) — no nonce needed, no CSP body to protect ────────
+      // API denied (JSON) - no nonce or CSP needed
       if (isApi) {
         const deniedResponse = decision.reason.isRateLimit()
           ? NextResponse.json({ error: "Too Many Requests" }, { status: 429 })
@@ -120,7 +118,7 @@ export const proxy = auth(async (req) => {
         return deniedResponse;
       }
 
-      // ── HTML denied page — nonce only generated here ────────────────────────
+      // HTML denied page - generate nonce for inline styles/CSP
       const nonce = btoa(crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "");
       const csp = buildCsp(nonce);
 
@@ -301,17 +299,8 @@ export const proxy = auth(async (req) => {
     }
   }
 
-  // ── Redirect path — skip nonce, skip headers copy ───────────────────────────
-  //
-  // Redirect responses (302/303) are never rendered by the browser — it immediately
-  // follows the Location header. Setting CSP or x-nonce on them is wasted CPU:
-  //   • The browser ignores CSP on redirect responses (no document to protect)
-  //   • new Headers(req.headers) copies all incoming headers only to be thrown away
-  //   • crypto.randomUUID() + btoa() + regex runs for nothing
-  //
-  // HSTS and other non-CSP headers are still applied (browsers do honour HSTS on
-  // redirect responses). willRedirect also covers isMarketingRoute which falls
-  // through to pass-through, so we use the precise redirect-target conditions here.
+  // Redirect responses (302/303) don't render a document, so skip nonce/CSP
+  // generation and header cloning. Static headers like HSTS are still applied.
 
   const isRedirectResponse =
     ((isAuthPageRoute || pathname === "/") && !!req.auth) ||
@@ -348,7 +337,7 @@ export const proxy = auth(async (req) => {
     return response;
   }
 
-  // ── Pass-through — generate nonce, build CSP, inject into request headers ───
+  // Pass-through: generate nonce, build CSP, and forward in request headers
   const nonce = btoa(crypto.randomUUID()).replace(/[^a-zA-Z0-9]/g, "");
   const csp = buildCsp(nonce);
 

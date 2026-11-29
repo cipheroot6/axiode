@@ -234,29 +234,29 @@ export const deleteWorkspace = safeAction(async (workspaceId: string, typedName:
 
   if (!workspace) throw new ValidationError("Workspace not found.")
 
-  // 1. Verify typed workspace name
+  // Verify typed workspace name
   if (typedName.trim() !== workspace.name) {
     throw new ValidationError("Workspace name does not match.")
   }
 
-  // 2. Verify OTP code within the namespace
+  // Verify OTP code within the namespace
   const otpVerification = await validateSecureToken(email, code, "workspace-delete")
   if (!otpVerification.success) {
     throw new ValidationError(otpVerification.error || "Invalid or expired verification code.")
   }
 
-  // 3. Fetch all members first before cascade deletion removes them
+  // Fetch member IDs before cascade deletion removes them
   const members = await db
     .select({ userId: workspaceMembers.userId })
     .from(workspaceMembers)
     .where(eq(workspaceMembers.workspaceId, workspaceId))
 
-  // 4. Delete workspace row (drizzle cascades deletion on dependent tables!)
+  // Delete workspace (dependent rows cascade)
   await db
     .delete(workspaces)
     .where(eq(workspaces.id, workspaceId))
 
-  // 5. Invalidate auth cache for ALL members in parallel!
+  // Invalidate cached memberships for all members
   await Promise.all(
     members.map((m) => invalidateWorkspaceMemberCache(workspaceId, m.userId))
   )

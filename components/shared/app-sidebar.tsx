@@ -21,6 +21,7 @@ import {
   Activity,
   FileText,
   Building2,
+  CreditCard,
   ChevronsUpDown,
   Plus,
   Check,
@@ -53,6 +54,7 @@ const ownerNavItems: NavItem[] = [
   { label: "Activity Feed", href: "/team/feed", icon: Activity },
   { label: "Report Builder", href: "/reports/builder", icon: FileText },
   { label: "Workspace", href: "/workspace", icon: Building2 },
+  { label: "Billing", href: "/billing", icon: CreditCard },
   { label: "Settings", href: "/settings", icon: Settings },
 ]
 
