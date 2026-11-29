@@ -64,7 +64,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token: JWT & { id?: string; activeWorkspaceId?: string; role?: string | null }
         user?: { id?: string }
         trigger?: "signIn" | "signUp" | "update"
-        session?: Record<string, unknown>
+        session?: { activeWorkspaceId?: string } & Record<string, unknown>
       }) {
         // Only runs once on sign-in — DB query happens here
         if (user?.id) {
@@ -77,7 +77,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
       // Refresh role when workspace is switched
-      if (trigger === 'update' && session?.activeWorkspaceId) {
+      if (trigger === 'update' && typeof session?.activeWorkspaceId === 'string') {
         const membership = await db.query.workspaceMembers.findFirst({
           where: and(
             eq(workspaceMembers.userId, token.id as string),

@@ -1,0 +1,25 @@
+name = "axiode-heartbeat-api"
+main = "src/index.js"
+compatibility_date = "2026-06-04"
+account_id = "89d04fbf0aba2c790c67dbfc23fea675"
+
+# Bind your KV Namespace
+[[kv_namespaces]]
+binding = "API_KEYS"
+id = "db7968b2804c4bd982110418342817d5"
+
+# Non-secret environment variables.
+# Set SUPABASE_SECRET_KEY via `.dev.vars` locally and `npx wrangler secret put SUPABASE_SECRET_KEY` in production.
+[vars]
+SUPABASE_URL = "https://ocpmucyrtwawrpkzwxrs.supabase.co"
+
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[observability.logs]
+enabled = true
+invocation_logs = true

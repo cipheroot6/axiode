@@ -1,24 +1,25 @@
 <div align="center">
 
-<img src="public/logo.png" alt="Axiode Logo" width="120" style="border-radius: 24px; margin-bottom: 16px;" />
+<img src="public/logo.png" alt="Axiode Logo" width="112" style="border-radius: 24px; margin-bottom: 16px;" />
 
-### The Autonomous Developer Telemetry & Agency Revenue Recovery Platform
+### Distributed Developer Telemetry, AI Code Attribution & Engineering Analytics Platform
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.2.6-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![React 19](https://img.shields.io/badge/React-19.2.4-blue?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind-v4.0-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![React 19](https://img.shields.io/badge/React-19.2.4-087EA4?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers_%26_KV-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Supabase PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase_%2B_PL%2FpgSQL-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Drizzle ORM](https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=for-the-badge&logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_&_Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers_&_KV-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
-[![Lemon Squeezy](https://img.shields.io/badge/Billing-Lemon_Squeezy-FFC233?style=for-the-badge&logo=lemonsqueezy&logoColor=black)](https://www.lemonsqueezy.com/)
-[![Sentry](https://img.shields.io/badge/Sentry-Monitoring-362D59?style=for-the-badge&logo=sentry&logoColor=white)](https://sentry.io/)
+[![Upstash Redis & QStash](https://img.shields.io/badge/Upstash-Redis_%26_QStash-00E9A3?style=for-the-badge&logo=upstash&logoColor=black)](https://upstash.com/)
+[![Sentry](https://img.shields.io/badge/Sentry-Observability-362D59?style=for-the-badge&logo=sentry&logoColor=white)](https://sentry.io/)
 
 <p align="center">
-  <a href="https://axiode.vercel.app"><strong>Live Platform</strong></a> ·
-  <a href="./docs/DEVPLAN.md"><strong>Architecture Blueprint</strong></a> ·
-  <a href="#key-features"><strong>Key Features</strong></a> ·
-  <a href="#quickstart--installation"><strong>Quickstart</strong></a> ·
-  <a href="#ecosystem-topology"><strong>Monorepo Ecosystem</strong></a>
+  <a href="https://axiode.vercel.app"><strong>Live Demo</strong></a> ·
+  <a href="#%EF%B8%8F-system-architecture"><strong>Architecture</strong></a> ·
+  <a href="#-cloudflare-edge-heartbeat-pipeline"><strong>Edge Pipeline</strong></a> ·
+  <a href="#-cross-ide-ecosystem"><strong>IDE Plugins</strong></a> ·
+  <a href="#-platform-highlights"><strong>Features</strong></a> ·
+  <a href="./docs/SETUP.md"><strong>Setup Docs</strong></a>
 </p>
 
 </div>
@@ -27,290 +28,111 @@
 
 ## 📌 Overview
 
-**Axiode** is a next-generation developer telemetry and revenue recovery platform engineered specifically for **boutique software agencies, engineering consultancies, and high-velocity teams**.
+Manual time trackers miss **micro-sessions (<15 min)**, **off-hours debugging**, and the rapidly growing split between **human-authored** and **AI-generated** code. **Axiode** solves this passively at the editor layer:
 
-Traditional time trackers (Harvest, Toggl, Clockify) rely on manual start/stop timers that developers constantly forget to trigger. This causes agencies to forfeit **15–25% of billable revenue** each month in unrecorded work:
-1. **Sub-15-minute micro-sessions** (quick bug fixes, code reviews, staging hotfixes).
-2. **Off-hours engineering** (evening debugging, weekend client incident response).
-3. **The AI Attribution Blindspot** (inability to measure human craftsmanship vs. AI-assisted line velocity).
-
-Axiode runs passively inside developers' IDEs (VS Code and JetBrains), routing heartbeats through Cloudflare Workers at the edge to autonomously reconstruct coding sessions, distinguish human keystrokes from AI code completions, quantify unbilled hours, and export audit-ready PDF invoices.
+1. **Zero-Friction Capture:** Lightweight plugins across **VS Code, VS Code forks (Antigravity, Cursor, Windsurf, Trae, Void), and all JetBrains IDEs** emit activity heartbeats automatically—no start/stop timers.
+2. **Edge-First Ingestion:** Heartbeats hit a **0ms cold-start Cloudflare Worker** authenticated via **Cloudflare KV**, protected by per-user rate limiting, and never exposing database credentials at the edge.
+3. **Atomic Session Reconstruction:** A custom **PL/pgSQL telemetry engine** merges raw heartbeats into clean, timezone-aware coding sessions with AI path sanitization, midnight day breakers, and AI vs. human line attribution.
+4. **Actionable Team Intelligence:** A multi-tenant **Next.js 16** platform surfaces live team pulse, AI coding ratios, unbilled micro-session leaks, and browser-generated client PDF reports.
 
 ---
 
 ## 🏗️ System Architecture
 
-Axiode operates across a distributed, low-latency architecture:
-
-```mermaid
-flowchart TD
-    subgraph IDEs["Developer Workstations"]
-        VS["vscode-axiode (v1.0.42)<br/>• Keystroke / Paste Diffing<br/>• AI vs Human Detection<br/>• Status Bar Coding Time"]
-        JB["jetbrains-axiode (v16.1.4)<br/>• IntelliJ / WebStorm / PyCharm<br/>• Swing Settings Dialog<br/>• Status Bar Integration"]
-    end
-
-    subgraph Edge["Cloudflare Edge Network"]
-        CF_API["axiode-heartbeat-api<br/>(Cloudflare Worker)"]
-        CF_KV[("Cloudflare KV<br/>(API_KEYS Namespace)")]
-        CF_RL["Cloudflare Rate Limiter<br/>(120 req / 60s per user)"]
-
-        CF_API <-->|Sub-ms Auth Check| CF_KV
-        CF_API -->|Rate Limit Protection| CF_RL
-    end
-
-    subgraph Database["PostgreSQL Telemetry Engine (Supabase)"]
-        RPC["log_heartbeats_batch() RPC<br/>• 15-Minute Gap Heuristic<br/>• Midnight Day Breakers<br/>• AI Artifact Sanitization<br/>• Session Merging"]
-        PG_DB[(Supabase PostgreSQL<br/>• users, workspaces<br/>• workspace_members<br/>• coding_sessions)]
-
-        RPC -->|Direct Write| PG_DB
-    end
-
-    subgraph Web["Axiode SaaS Web Platform (Next.js 16)"]
-        NEXT["Next.js 16 App Router<br/>• React 19, Tailwind v4<br/>• proxy.ts (Arcjet + CSP)"]
-        AUTH["NextAuth v5 (Dual Auth)<br/>• Email/Password + OAuth<br/>• Brevo OTP Verification"]
-        CACHE["Upstash Redis<br/>• Membership Cache<br/>• Webhook Idempotency"]
-        CRON["Upstash QStash<br/>• Data Retention Purging<br/>• Monday Email Fan-out"]
-        BILL["Lemon Squeezy<br/>• Checkout & Subscriptions"]
-        MEDIA["Cloudinary<br/>• Face-Centered Avatars"]
-    end
-
-    VS -->|Batch Heartbeats POST| CF_API
-    JB -->|Heartbeats POST| CF_API
-    VS -->|Status Bar GET| CF_API
-    JB -->|Status Bar GET| CF_API
-
-    CF_API -->|Chunked HTTP RPC (100 items)| RPC
-
-    NEXT <-->|Drizzle ORM| PG_DB
-    NEXT <-->|Auth & Rate Limit| CACHE
-    NEXT -->|Provision API Keys| CF_KV
-    NEXT -->|Schedule Recurring Tasks| CRON
-    CRON -->|Trigger /api/cron| NEXT
-    BILL -->|Webhooks /api/webhooks/lemonsqueezy| NEXT
-    NEXT -->|Signed Uploads| MEDIA
-```
+<div align="center">
+  <img src="public/architecture.png" alt="Axiode Distributed Telemetry & Analytics Architecture" width="100%" style="border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);" />
+</div>
 
 ---
 
-## ✨ Key Features & Platform Walkthrough
+## ⚡ Cloudflare Edge Heartbeat Pipeline
 
-### 1. Passive IDE Telemetry & Heartbeat Ingestion
-- **Zero Manual Timers:** Automatically detects active keystrokes, editor focus changes, and active files.
-- **Edge Ingestion Worker:** Telemetry is received by a dedicated Cloudflare Worker (`axiode-heartbeat-api`) with 0ms cold starts, sub-millisecond KV key authentication, and native edge rate limiting.
-- **WakaTime Protocol Compatible:** Transparently accepts WakaTime CLI and standard heartbeat payloads (`Bearer` and `Basic` auth) with automated `waka_` to `axiode_` normalization.
+Rather than routing high-frequency IDE telemetry through serverless Node.js routes, Axiode separates ingestion into a dedicated **Cloudflare Worker (`axiode-heartbeat-api`)** paired with atomic **Supabase PL/pgSQL RPCs**:
 
-### 2. Real-Time AI Coding Attribution
-- **Keystroke vs. Paste Diffing:** Detects AI-generated code blocks and completions from Cursor, GitHub Copilot, Claude Code, Cline, and Roo Code.
-- **Metrics Breakdown:** Computes real-time `ai_line_changes` vs. `human_line_changes`, calculating the team's AI-to-Human coding ratio.
-- **AI Path Sanitization:** Normalizes internal AI agent workspace paths (`/.gemini/`, `/.cline/`, `/.roo/`, `/.cursor/`) back to their parent client project.
+- **Zero DB Credentials at the Edge & Sub-ms KV Auth:** When a developer generates or rotates an `axiode_...` key in Next.js, it is synced directly to Cloudflare's `API_KEYS` KV namespace. The edge Worker validates keys in sub-millisecond KV reads with zero direct SQL connections.
+- **WakaTime Wire-Protocol Compatibility:** Accepts both `Authorization: Bearer <key>` and `Basic <base64(:key)>`, transparently normalizes `waka_` / UUID keys to `axiode_`, and handles single or `.bulk` heartbeat arrays—returning exact per-item `[ { data: { id } }, 201 ]` envelopes so upstream CLIs flush offline buffers cleanly.
+- **Per-User Edge Rate Limiting:** Uses Cloudflare's native `RATE_LIMITER` (`120 req / 60s` keyed by `userId`, not IP), preventing shared-office NAT lockouts across engineering teams.
+- **KV Error-Bridging Pattern:** Upstream IDE CLIs silently drop HTTP `400` errors or stall status-bar polling on bulk `401` responses. When a backend error occurs during bulk ingestion, the Worker caches the failure in KV (`error_${userId}`, 120s TTL) and surfaces it gracefully on the next `statusbar/today` poll.
+- **Parallel Chunked RPC Ingestion (`log_heartbeats_batch`):** Incoming heartbeats are sorted chronologically without mutation, chunked into batches of `100`, and dispatched in parallel over PostgREST (`Prefer: return=minimal`) to an atomic PL/pgSQL engine:
+  - **15-Minute Gap Heuristic & 120s Sliding Tail:** Merges consecutive heartbeats within `900s` on the same project.
+  - **Orphaned Gap Rule:** On project switches, sessions under 15 minutes strip the 120s padding tail and seal cleanly as micro-sessions; longer sessions credit thinking time.
+  - **Midnight Day Breakers:** Automatically splits sessions crossing calendar boundaries (`DATE(hb_time) = DATE(latest_ended_at)`).
+  - **AI Agent Workspace Sanitization:** Detects telemetry originating inside agent scratch/artifact paths (`/.gemini/`, `/.cline/`, `/.roo/`, `/.aider/`, `/.cursor/tutor/`, `/.openhands/`) and maps activity back to the developer's active client project on that machine.
+- **Timezone-Shifted Status Bar Cache (`get_daily_coding_stats`):** Shifts UTC boundaries via `x-timezone-offset` for accurate local-day IDE counters, cached at the edge with `Cache-Control: public, max-age=60`.
 
-### 3. Agency Team Pulse & Live Activity Feed
-- **Sub-Minute Visibility:** Real-time pulse feed showing active developers, project context, programming languages, and session duration.
-- **Smart Activity Badges:** Instantly flags **Micro-Sessions** (<15m) and **Off-Hours Work** (evenings/weekends) so unbilled efforts never slip through the cracks.
-- **Team Overview Grid:** Agency owners monitor active developer count, total hours logged, and top projects at a glance.
+---
+
+## 🧩 Cross-IDE Ecosystem
+
+Axiode runs natively across modern desktop, AI-native, and browser-based development environments:
+
+| Ecosystem | Repository | Supported Editors & Runtimes | Key Capabilities |
+|---|---|---|---|
+| **VS Code & Forks** | [`cipheroot6/axiode-vscode`](https://github.com/cipheroot6/axiode-vscode) | **VS Code**, **Antigravity**, **Cursor**, **Windsurf**, **Trae**, **Void**, **PearAI**, **IDX**, **Kiro**, **Qoder**, **OpenCode**, & **VS Code Web** | Dual **Webpack Node + WebWorker** targets; keystroke-vs-paste diffing (`AI_RECENT_PASTES_TIME_MS`); integrated terminal AI CLI tracking (`claude`, `opencode`, `antigravity`); 24h persisted offline queue (`pending-heartbeats.json`) |
+| **JetBrains IDEs** | [`cipheroot6/jetbrains-axiode`](https://github.com/cipheroot6/jetbrains-axiode) | **IntelliJ IDEA**, **WebStorm**, **PyCharm**, **GoLand**, **Rider**, **CLion**, **PhpStorm**, **RubyMine**, **DataGrip**, **Android Studio**, **AppCode** | Native **Java 17** IntelliJ Platform SDK plugin; document, caret, save & scroll listeners; AI vs. human line-change tracking; **Remote SSH** support; non-blocking background status bar updates |
+
+---
+
+## ✨ Platform Highlights
+
+### 1. Real-Time AI vs. Human Code Attribution
+- **Keystroke vs. Paste Diffing:** Distinguishes single-character human typing from multi-line AI completions and pastes across Copilot, Cursor, Claude Code, Gemini, Codeium, Cody, Continue, Supermaven, Tabnine, and OpenCode.
+- **Granular Telemetry:** Tracks `ai_line_changes` vs. `human_line_changes`, active write ratios, top AI agents, and 30-day AI adoption trends (`getAICodingStats`, `getAITrend`, `getAgentBreakdown`).
+
+### 2. Developer Analytics & Team Pulse
+- **Personal Telemetry:** 365-day timezone-aware contribution heatmaps, coding streak calculation, language/project breakdowns, and `O(n)` session grouping (`groupSessions`).
+- **Live Team Overview & Feed:** Workspace owners monitor active developers, top projects, and filterable activity streams flagging **Micro-Sessions (<15m)** and **Off-Hours Work** (evenings/weekends).
 
 <div align="center">
   <img src="public/screenshots/01-team-overview.png" alt="Team Overview Grid" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
   <img src="public/screenshots/02-activity-feed.png" alt="Live Activity Feed" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
 </div>
 
-### 4. Billing Insights & Unbilled Revenue Recovery
-- **Interactive ROI Calculator:** Agency owners configure their team hourly rate (e.g., $100–$250/hr).
-- **Leakage Projections:** Axiode calculates projected monthly and annual revenue recovered from captured micro-sessions and off-hours commits.
-- **Automated Day-7 Trial Lockout:** Free trials dynamically summarize high-risk unbilled hours accumulated during the trial, pitching the exact plan needed based on team size.
+### 3. Unbilled Effort Insights & Client PDF Report Builder
+- **Leakage Quantification:** Calculates hours captured in sub-15-minute bursts and off-hours commits alongside an interactive hourly-rate recovery estimator.
+- **Zero-Backend PDF Export:** Filter sessions by project, developer, and date range, inspect the live preview table, and generate branded client PDF summaries directly in the browser via `jsPDF` + `jspdf-autotable`.
 
 <div align="center">
-  <img src="public/screenshots/04-billing-insights.png" alt="Billing Insights & ROI Calculator" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
+  <img src="public/screenshots/04-billing-insights.png" alt="Unbilled Effort Insights" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
   <img src="public/screenshots/05-report-builder.png" alt="Custom Report Builder" width="48%" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
 </div>
 
-### 5. Custom Report Builder & PDF Invoice Generator
-- **Multi-Factor Filtering:** Filter billable telemetry by workspace, specific project, developer, and custom date range.
-- **Interactive Preview Table:** Review itemized sessions before generating invoices.
-- **One-Click PDF Export:** Client-ready, professional PDF summaries built directly in the browser via `jspdf` and `jspdf-autotable`.
-
-### 6. Robust Multi-Tenancy & Edge Security
-- **Role-Based Routing:** `primary_owner`, `co_owner`, and `developer` access controls enforced in Next.js 16 root `proxy.ts`.
-- **Edge Defense:** Dynamic Content Security Policy (CSP) nonce generation + Arcjet bot and IP protection with custom glassmorphism denial screens.
-- **Dual Authentication:** Email/Password (bcrypt/scrypt) + OAuth (Google & GitHub) with Brevo OTP verification and strict anti-account-takeover protection.
+### 4. Security, Caching & Distributed Reliability
+- **Edge `proxy.ts` Hardening:** Next.js 16 root proxy enforces role-based route separation (`primary_owner`, `co_owner`, `developer`), generates per-request **cryptographic CSP nonces** (`'strict-dynamic'`), and pairs with **Arcjet** bot/rate-limit protection and custom dark glassmorphism denial pages.
+- **AES-256-GCM + HKDF Token Encryption:** `EncryptedDrizzleAdapter` encrypts OAuth access/refresh/ID tokens at rest using Web Crypto `AES-GCM` with `HKDF-SHA256` key derivation and double-encryption guards.
+- **Redis Negative-Sentinel RBAC Cache:** `requireWorkspaceRole` caches memberships in Upstash Redis (1h TTL) and stores `"none"` sentinels (5m TTL) to block repeated unauthorized workspace probes from hitting PostgreSQL, with exponential-backoff cache invalidation.
+- **PostgreSQL Row-Level Security & Indexing:** RLS isolation policies on workspace-scoped tables alongside 8 composite indexes on `coding_sessions` for fast multi-tenant rollups.
+- **Resilient Server Actions & Async Queues:** Every mutation wraps in `safeAction()` (50KB per-argument payload guard + typed `AppError` handling + tagged Sentry reporting), while **Upstash QStash** orchestrates 3-way concurrent data-retention purges and staggered Monday weekly digests via **Brevo**.
+- **CSPRNG Verification:** Namespace-isolated 6-digit OTPs generated with `crypto.randomInt` (`email-verify`, `workspace-delete`).
 
 ---
 
-## 🧰 Tech Stack Breakdown
+## 🧰 Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend & UI** | Next.js 16 (App Router), React 19, Tailwind CSS v4, Radix UI, Lucide Icons, `next-themes` (Dark/Light), Sonner |
-| **Backend & Server** | Next.js Server Actions wrapped in `safeAction`, Next.js 16 Edge `proxy.ts`, Node.js 20+ |
-| **Database & ORM** | Supabase PostgreSQL, Drizzle ORM (`drizzle-kit`), Supabase RPC Functions |
-| **Edge Telemetry API** | Cloudflare Workers (ESM), Cloudflare KV (`API_KEYS`), Cloudflare Native Rate Limiter |
-| **IDE Plugins** | VS Code Extension (TypeScript, Webpack Node/Web targets), JetBrains Plugin (Java 17, IntelliJ Platform SDK) |
-| **Authentication** | NextAuth v5 Beta, Encrypted Drizzle Adapter, Brevo OTP Provider, Google & GitHub OAuth |
-| **Caching & Messaging** | Upstash Redis (membership cache, sentinel negative TTL), Upstash QStash (cron queue) |
-| **Payments & Billing** | Lemon Squeezy (Checkout sessions, customer portal, HMAC webhook verification) |
-| **Transactional Email** | Brevo API (OTP verification, workspace invites, weekly Monday digests) |
-| **Media & Monitoring** | Cloudinary (signed profile uploads), Sentry (`@sentry/nextjs`), Vercel Analytics |
+| **Frontend & UI** | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4, Radix UI, Recharts, Lucide Icons, `jsPDF` |
+| **Backend & Security** | Next.js Server Actions (`safeAction`), Next.js 16 Edge `proxy.ts` (CSP Nonces), Arcjet, NextAuth v5 (OAuth + Brevo OTP), AES-256-GCM |
+| **Edge Telemetry API** | Cloudflare Workers (ESM), Cloudflare KV (`API_KEYS`), Cloudflare Native `RATE_LIMITER` |
+| **Database & ORM** | Supabase PostgreSQL, PL/pgSQL RPCs, Row-Level Security (RLS), Drizzle ORM (`drizzle-kit`) |
+| **IDE Plugins** | TypeScript + Dual Webpack Node/WebWorker (`axiode-vscode`), Java 17 + IntelliJ Platform SDK (`jetbrains-axiode`) |
+| **Infra, Email & Monitoring** | Upstash Redis, Upstash QStash, Brevo API, Cloudinary, Sentry (`@sentry/nextjs`), Vercel Analytics |
 
 ---
 
-## 🌐 Monorepo Ecosystem
+## 📚 Documentation & Local Setup
 
-Axiode is coordinated as a multi-project workspace root:
+To keep this overview concise, all prerequisites, environment variables, database/RPC setup commands, unit tests, and IDE connection steps live in the docs:
 
-| Directory | Subproject | Description | Primary Commands |
-|---|---|---|---|
-| [`axiode/`](.) | **Web Application** | Full-stack Next.js 16 SaaS web application | `npm run dev`<br/>`npm test`<br/>`npm run build` |
-| [`../axiode-heartbeat-api/`](../axiode-heartbeat-api) | **Edge Ingestion API** | Cloudflare Worker ingesting heartbeats to PostgreSQL | `npx wrangler dev`<br/>`npx wrangler deploy` |
-| [`../vscode-axiode/`](../vscode-axiode) | **VS Code Extension** | Real-time desktop & web telemetry extension (v1.0.42) | `npm run compile`<br/>`npm run compile:dev` |
-| [`../jetbrains-axiode/`](../jetbrains-axiode) | **JetBrains Plugin** | Native Java 17 plugin for IntelliJ, WebStorm, PyCharm | `./compile.sh` |
-| [`../marketting/`](../marketting) | **Market Research** | Boutique agency lead generation sweep on Clutch.co | `./verify.sh` |
+- **[Local Setup & IDE Configuration Guide](./docs/SETUP.md)** — Clone, configure `.env.local`, push Drizzle schema, install Cloudflare RPCs, run tests, and connect your IDE.
+- **[Architecture Blueprint](./docs/DEVPLAN.md)** — Detailed engineering design notes and system topology.
+- **Public IDE Plugin Repositories:**
+  - VS Code & Forks: [github.com/cipheroot6/axiode-vscode](https://github.com/cipheroot6/axiode-vscode)
+  - JetBrains IDEs: [github.com/cipheroot6/jetbrains-axiode](https://github.com/cipheroot6/jetbrains-axiode)
 
 ---
 
-## ⚡ Quickstart & Installation
+## 📄 License
 
-### Prerequisites
-- **Node.js** 20.x or higher
-- **npm** 10.x or higher
-- **PostgreSQL** database (e.g., [Supabase](https://supabase.com))
-- **Cloudflare** account (for KV and Workers deployment)
-
-### 1. Clone & Install Dependencies
-```bash
-git clone https://github.com/cipheroot/axiode.git
-cd axiode
-npm install
-```
-
-### 2. Configure Environment Variables
-Create `.env.local` inside `axiode/`:
-```bash
-cp .env.example .env.local
-```
-
-Fill in your configuration:
-```env
-# Database
-DATABASE_URL="postgresql://postgres.[project-ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres"
-
-# NextAuth v5
-AUTH_SECRET="your-32-char-random-secret"
-AUTH_URL="http://localhost:3000"
-
-# OAuth Providers
-GITHUB_CLIENT_ID="your-github-client-id"
-GITHUB_CLIENT_SECRET="your-github-client-secret"
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-
-# Lemon Squeezy Billing
-LEMONSQUEEZY_API_KEY="your-ls-api-key"
-LEMONSQUEEZY_STORE_ID="your-store-id"
-LEMONSQUEEZY_WEBHOOK_SECRET="your-webhook-secret"
-LEMONSQUEEZY_BASIC_VARIANT_ID="variant-id"
-LEMONSQUEEZY_GROWTH_VARIANT_ID="variant-id"
-LEMONSQUEEZY_SCALE_VARIANT_ID="variant-id"
-LEMONSQUEEZY_ENTERPRISE_VARIANT_ID="variant-id"
-
-# Upstash Redis & QStash
-UPSTASH_REDIS_REST_URL="https://your-redis.upstash.io"
-UPSTASH_REDIS_REST_TOKEN="your-redis-token"
-QSTASH_URL="https://qstash.upstash.io/v2"
-QSTASH_TOKEN="your-qstash-token"
-QSTASH_CURRENT_SIGNING_KEY="sig-key"
-QSTASH_NEXT_SIGNING_KEY="sig-key"
-
-# Cloudflare KV Provisioning
-CLOUDFLARE_API_TOKEN="your-cloudflare-token"
-CLOUDFLARE_ACCOUNT_ID="your-account-id"
-CLOUDFLARE_KV_NAMESPACE_ID="your-kv-namespace-id"
-
-# Security & Email
-ARCJET_KEY="your-arcjet-key"
-BREVO_API_KEY="your-brevo-key"
-EMAIL_FROM="Axiode <notifications@axiode.dev>"
-
-# Cloudinary & Sentry
-CLOUDINARY_CLOUD_NAME="your-cloud-name"
-CLOUDINARY_API_KEY="your-cloudinary-key"
-CLOUDINARY_API_SECRET="your-cloudinary-secret"
-SENTRY_DSN="your-sentry-dsn"
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-TOKEN_ENCRYPTION_KEY="your-32-byte-hex-encryption-key"
-```
-
-### 3. Initialize Database & Deploy Telemetry RPC
-Push the Drizzle ORM schema to your Supabase database and deploy the `log_heartbeats_batch` aggregation function:
-```bash
-# Push schema tables
-npm run db:push
-
-# Deploy the high-throughput heartbeat aggregation RPC
-npx tsx scripts/setup-cloudflare-rpc.ts
-```
-
-### 4. Run Unit Tests
-Axiode includes automated test suites validating safe action error handling, Sentry exception captures, and RBAC Redis caching:
-```bash
-npm test
-```
-
-### 5. Launch the Development Server
-```bash
-npm run dev
-```
-Navigate to [http://localhost:3000](http://localhost:3000) to access the landing page, sign up, and create your agency workspace.
-
----
-
-## 🔌 Connecting IDE Extensions
-
-Developers authenticate with their IDE extensions using their personal Axiode API Key (`axiode_...`) generated in **Settings > API Key**:
-
-### VS Code Extension
-1. Install **Axiode** from the VS Code Marketplace or compile from [`vscode-axiode/`](../vscode-axiode):
-   ```bash
-   cd ../vscode-axiode && npm install && npm run compile
-   ```
-2. In VS Code, press `Ctrl+Shift+P` (or `Cmd+Shift+P`) and run:
-   ```
-   Axiode: Api Key
-   ```
-3. Paste your API key. Real-time coding time will appear in the editor status bar.
-
-### JetBrains Plugin
-1. Build the deployable plugin archive:
-   ```bash
-   cd ../jetbrains-axiode && ./compile.sh
-   ```
-2. In your JetBrains IDE, go to **Settings > Plugins > Install Plugin from Disk...** and select `jetbrains-axiode/Axiode.zip`.
-3. Enter your API key when prompted.
-
----
-
-## 💳 Pricing & Commercial Model
-
-| Plan | Monthly Price | Included Developers | Telemetry History | Key Capabilities |
-|---|---|---|---|---|
-| **Basic** | **$149** / mo | Up to 10 Devs | 30 Days | Core telemetry, micro-sessions, live activity feed |
-| **Growth** | **$299** / mo | Up to 25 Devs | 90 Days | Priority support, team analytics, unbilled recovery ROI |
-| **Scale** | **$499** / mo | Up to 50 Devs | 365 Days | 1-year history, custom report builder, PDF invoices |
-| **Enterprise** | **Custom** | Unlimited | Infinite | Dedicated support, SSO / SAML 2.0, custom SLA |
-
-> 🎁 **7-Day Free Trial:** Every new workspace receives an unconstrained 7-day trial capped at 25 developers. At the end of Day 7, the automated Lockout Screen audits all unbilled micro-sessions and off-hours leaks caught during the trial to demonstrate immediate ROI.
-
----
-
-## 🔒 Security & Compliance
-
-- **Zero Database Exposure at the Edge:** Cloudflare Workers never receive direct SQL credentials; all edge auth is validated via Cloudflare KV.
-- **Strict CSP Nonce Injection:** Next.js 16 `proxy.ts` dynamically calculates cryptographic nonces per request to prevent XSS attacks.
-- **Redis Sentinel Caching:** Workspace authorization checks are cached in Upstash Redis with negative caching (`none` sentinel) to prevent brute-force database exhaustion.
-- **Encrypted Tokens:** NextAuth adapter tokens and sensitive keys are encrypted in PostgreSQL using AES-256-GCM via `lib/auth/token-encryption.ts`.
-
----
-
-## 📄 License & Intellectual Property
-
-Copyright © 2026 Axiode. All rights reserved.  
-The VS Code extension is licensed under the [BSD-3-Clause License](../vscode-axiode/LICENSE). The core SaaS web application and telemetry engine are proprietary software.
+Copyright © 2026 Axiode.  
+IDE plugins are open source under the BSD-3-Clause License in [`axiode-vscode`](https://github.com/cipheroot6/axiode-vscode) and [`jetbrains-axiode`](https://github.com/cipheroot6/jetbrains-axiode).

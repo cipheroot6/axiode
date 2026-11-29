@@ -43,6 +43,14 @@ deleteme.md
 # env files (can opt-in for committing if needed)
 .env.local
 .env*.local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# cloudflare worker (axiode-heartbeat-api)
+.wrangler/
+axiode-heartbeat-api/node_modules/
+axiode-heartbeat-api/.config/
 
 # vercel
 .vercel
