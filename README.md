@@ -39,9 +39,45 @@ Manual time trackers miss **micro-sessions (<15 min)**, **off-hours debugging**,
 
 ## 🏗️ System Architecture
 
-<div align="center">
-  <img src="public/architecture.png" alt="Axiode Distributed Telemetry & Analytics Architecture" width="100%" style="border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);" />
-</div>
+```mermaid
+flowchart LR
+    subgraph Collectors["IDE Collectors"]
+        VS["VS Code & Forks<br/>axiode-vscode"]
+        JB["JetBrains IDEs<br/>jetbrains-axiode"]
+    end
+
+    Browser(["Web Browser<br/>Owners & Developers"])
+
+    subgraph Edge["Cloudflare Edge"]
+        W(["axiode-heartbeat-api<br/>0ms Worker · waka_ → axiode_"])
+        KV[("Cloudflare KV<br/>API_KEYS · 120s error bridge")]
+        RL{{"RATE_LIMITER<br/>120 req/60s · 100-item chunks"}}
+    end
+
+    subgraph Supabase["Supabase PostgreSQL"]
+        RPC[["PL/pgSQL RPCs<br/>log_heartbeats_batch<br/>get_daily_coding_stats"]]
+        PG[("coding_sessions + RLS<br/>8 composite indexes")]
+    end
+
+    subgraph Web["Next.js 16 Platform"]
+        PROXY{{"proxy.ts + Arcjet<br/>CSP nonces · RBAC"}}
+        APP["Next.js 16 + NextAuth v5<br/>AES-256-GCM · safeAction · jsPDF"]
+        INFRA[("Upstash Redis & QStash<br/>Brevo · Lemon Squeezy")]
+    end
+
+    VS -->|"heartbeats / statusbar"| W
+    JB -->|"heartbeats / statusbar"| W
+    W -->|"KV auth"| KV
+    KV -->|"userId"| RL
+    RL <-->|"PostgREST RPC"| RPC
+    RPC --> PG
+
+    Browser -->|"HTTPS"| PROXY
+    PROXY --> APP
+    KV <-->|"Sync axiode_ keys"| APP
+    APP <-->|"Drizzle ORM"| PG
+    APP -->|"Cache · Cron · Billing"| INFRA
+```
 
 ---
 
